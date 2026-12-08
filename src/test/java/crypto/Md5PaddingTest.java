@@ -1,26 +1,63 @@
 package crypto;
 
-import java.util.HexFormat;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-public class Md5PaddingTest {
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Arrays;
 
-    public static void main(String[] args) {
+import static org.junit.jupiter.api.Assertions.*;
 
-        long[] testLengths = {0, 3, 55, 56, 63, 64, 67};
+class Md5PaddingTest {
 
-        for (long messageLength : testLengths) {
+    @ParameterizedTest
+    @CsvSource({
+            "0,  64,  64",
+            "3,  61,  64",
+            "55,  9,  64",
+            "56, 72, 128",
+            "63, 65, 128",
+            "64, 64, 128",
+            "67, 61, 128"
+    })
+    void testPadding(long messageLength,
+                     int expectedPaddingLength,
+                     long expectedTotalLength) {
 
-            byte[] padding = Md5Padding.generate(messageLength);
+        byte[] padding = Md5Padding.generate(messageLength);
 
-            long totalLength = messageLength + padding.length;
+        // Validate padding and total message lengths
+        assertEquals(expectedPaddingLength, padding.length);
+        assertEquals(expectedTotalLength, messageLength + padding.length);
 
-            System.out.println("Message length: " + messageLength);
-            System.out.println("Padding length: " + padding.length);
-            System.out.println("Padding hex: "
-                    + HexFormat.of().formatHex(padding));
-            System.out.println("Total message length: " + totalLength);
-            System.out.println("Block aligned: " + (totalLength % 64 == 0));
-            System.out.println();
-        }
+        // Validate block alignment
+        assertEquals(0, (messageLength + padding.length) % 64);
+
+        // Validate the padding marker
+        assertEquals((byte) 0x80, padding[0]);
+
+        // Validate zero padding
+        byte[] zeroPadding = Arrays.copyOfRange(
+                padding, 1, padding.length - Long.BYTES
+        );
+
+        assertArrayEquals(new byte[zeroPadding.length], zeroPadding);
+
+        // Validate little-endian bit-length encoding
+        long encodedBitLength = ByteBuffer.wrap(padding)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .getLong(padding.length - Long.BYTES);
+
+        assertEquals(messageLength * 8, encodedBitLength);
+    }
+
+    @Test
+    void testNegativeMessageLength() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5Padding.generate(-1)
+        );
     }
 }

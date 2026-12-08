@@ -1,46 +1,71 @@
 package crypto;
 
-public class Md5StateTest {
+import org.junit.jupiter.api.Test;
 
-    public static void main(String[] args) {
+import static org.junit.jupiter.api.Assertions.*;
 
-        String digest = "900150983cd24fb0d6963f7d28e17f72";
+class Md5StateTest {
 
-        Md5State state = Md5State.fromDigest(digest);
+    private static final String DIGEST =
+            "900150983cd24fb0d6963f7d28e17f72";
 
-        // Test state extraction
+    private static final Md5State EXPECTED_STATE = new Md5State(
+            0x98500190,
+            0xb04fd23c,
+            0x7d3f96d6,
+            0x727fe128
+    );
+
+    @Test
+    void testStateExtraction() {
+        assertEquals(EXPECTED_STATE, Md5State.fromDigest(DIGEST));
+    }
+
+    @Test
+    void testDigestSerialization() {
+        assertEquals(DIGEST, EXPECTED_STATE.toDigest());
+    }
+
+    @Test
+    void testInitialState() {
         Md5State expected = new Md5State(
-                0x98500190,
-                0xb04fd23c,
-                0x7d3f96d6,
-                0x727fe128
+                0x67452301,
+                0xefcdab89,
+                0x98badcfe,
+                0x10325476
         );
 
-        if (!state.equals(expected)) {
-            throw new AssertionError("MD5 state mismatch");
-        }
+        assertEquals(expected, Md5State.initial());
+    }
 
-        // Test digest serialization
-        if (!digest.equals(state.toDigest())) {
-            throw new AssertionError("Digest serialization mismatch");
-        }
+    @Test
+    void testRoundTrip() {
+        assertEquals(
+                EXPECTED_STATE,
+                Md5State.fromDigest(EXPECTED_STATE.toDigest())
+        );
 
-        // Test initial state
-        Md5State initial = Md5State.initial();
+        assertEquals(
+                Md5State.initial(),
+                Md5State.fromDigest(Md5State.initial().toDigest())
+        );
+    }
 
-        String initialHex = "0123456789abcdeffedcba9876543210";
+    @Test
+    void testInvalidDigestLength() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5State.fromDigest("1234")
+        );
+    }
 
-        if (!initialHex.equals(initial.toDigest())) {
-            throw new AssertionError("Initial state mismatch");
-        }
-
-        // Test initial state serialization and deserialization
-        if (!initial.equals(Md5State.fromDigest(initialHex))) {
-            throw new AssertionError("Initial state round trip failed");
-        }
-
-        System.out.println("Extracted state: " + state.toDigest());
-        System.out.println("Initial state:   " + initial.toDigest());
-        System.out.println("All tests passed");
+    @Test
+    void testInvalidHexadecimalCharacters() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5State.fromDigest(
+                        "zz0150983cd24fb0d6963f7d28e17f72"
+                )
+        );
     }
 }
