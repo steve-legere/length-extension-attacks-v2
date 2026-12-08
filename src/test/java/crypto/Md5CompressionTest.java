@@ -1,8 +1,12 @@
 package crypto;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class Md5CompressionTest {
 
@@ -28,5 +32,59 @@ class Md5CompressionTest {
     @Test
     void testI() {
         assertEquals(0x593919f9, Md5Compression.i(X, Y, Z));
+    }
+
+    @Test
+    void testRoundConstants() {
+        for (int step = 0; step < 64; step++) {
+            long expected = (long) (
+                    0x1_0000_0000L * StrictMath.abs(StrictMath.sin(step + 1))
+            );
+
+            assertEquals(
+                    expected,
+                    Integer.toUnsignedLong(Md5Compression.roundConstant(step)),
+                    "Incorrect round constant at step " + step
+            );
+        }
+    }
+
+    @Test
+    void testSingleBlockCompression() {
+        byte[] message = "abc".getBytes(StandardCharsets.UTF_8);
+        byte[] padding = Md5Padding.generate(message.length);
+
+        byte[] block = Arrays.copyOf(
+                message, message.length + padding.length);
+
+        System.arraycopy(
+                padding, 0,
+                block, message.length,
+                padding.length);
+
+        Md5State result = Md5Compression.compress(
+                Md5State.initial(), block);
+
+        assertEquals(
+                "900150983cd24fb0d6963f7d28e17f72",
+                result.toDigest());
+    }
+
+    @Test
+    void testInvalidBlockLength() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5Compression.compress(
+                        Md5State.initial(), new byte[63]));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5Compression.compress(
+                        Md5State.initial(), new byte[65]));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5Compression.compress(
+                        Md5State.initial(), new byte[0]));
     }
 }
