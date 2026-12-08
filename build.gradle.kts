@@ -1,5 +1,6 @@
 plugins {
     id("java")
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 repositories {
@@ -10,6 +11,15 @@ dependencies {
     compileOnly("net.portswigger.burp.extensions:montoya-api:2026.7")
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+spotless {
+    java {
+        googleJavaFormat("1.30.0").aosp()
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {

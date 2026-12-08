@@ -1,9 +1,8 @@
 package ui;
 
-import logic.Calculator;
-
-import javax.swing.*;
 import java.awt.*;
+import javax.swing.*;
+import logic.Calculator;
 
 public class CalculatorPanel extends JPanel {
 
