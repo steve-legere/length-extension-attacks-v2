@@ -1,0 +1,1 @@
+rootProject.name = "length-extension-attacks-v2"
