@@ -1,23 +1,24 @@
 package crypto;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.util.Arrays;
-import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.Arrays;
+import java.util.HexFormat;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static util.Bytes.bytes;
 
 class Md5LengthExtensionTest {
 
     @ParameterizedTest
     @CsvSource({
-        "0,  0, 64, 0000000000000000",
-        "16, 3, 45, 9800000000000000",
-        "16, 39, 9, b801000000000000",
-        "16, 40, 72, c001000000000000",
-        "8, 56, 64, 0002000000000000"
+            "0,  0, 64, 0000000000000000",
+            "16, 3, 45, 9800000000000000",
+            "16, 39, 9, b801000000000000",
+            "16, 40, 72, c001000000000000",
+            "8, 56, 64, 0002000000000000"
     })
     void testGluePadding(
             long secretLength,
@@ -54,5 +55,107 @@ class Md5LengthExtensionTest {
     void testLengthOverflow() {
         assertThrows(
                 ArithmeticException.class, () -> Md5LengthExtension.gluePadding(Long.MAX_VALUE, 1));
+    }
+
+    @Test
+    void testExtendedMessageConstruction() {
+        byte[] originalMessage = bytes(0x01, 0x02, 0x03);
+        byte[] gluePadding = bytes(0x80, 0x00);
+        byte[] appendData = bytes(0x04, 0x05);
+
+        byte[] expected = bytes(0x01, 0x02, 0x03, 0x80, 0x00, 0x04, 0x05);
+
+        byte[] actual =
+                Md5LengthExtension.buildExtendedMessage(originalMessage, gluePadding, appendData);
+
+        assertArrayEquals(expected, actual);
+    }
+
+    @Test
+    void testEmptyMessageComponents() {
+        byte[] empty = new byte[0];
+        byte[] data = bytes(0x01, 0x02);
+
+        assertArrayEquals(
+                empty,
+                Md5LengthExtension.buildExtendedMessage(empty, empty, empty));
+
+        assertArrayEquals(
+                data,
+                Md5LengthExtension.buildExtendedMessage(data, empty, empty));
+
+        assertArrayEquals(
+                data,
+                Md5LengthExtension.buildExtendedMessage(empty, data, empty));
+
+        assertArrayEquals(
+                data,
+                Md5LengthExtension.buildExtendedMessage(empty, empty, data));
+    }
+
+    @Test
+    void testBinaryDataPreservation() {
+        byte[] originalMessage = bytes(0x00, 0xff);
+        byte[] gluePadding = bytes(0x80, 0x00);
+        byte[] appendData = bytes(0xfe, 0xab);
+
+        byte[] actual = Md5LengthExtension.buildExtendedMessage(
+                originalMessage, gluePadding, appendData);
+
+        assertEquals(
+                "00ff8000feab",
+                HexFormat.of().formatHex(actual));
+    }
+
+    @Test
+    void testExtendedMessageIndependence() {
+        byte[] originalMessage = {1, 2};
+        byte[] gluePadding = {3, 4};
+        byte[] appendData = {5, 6};
+
+        byte[] result = Md5LengthExtension.buildExtendedMessage(
+                originalMessage, gluePadding, appendData);
+
+        assertArrayEquals(new byte[]{1, 2}, originalMessage);
+        assertArrayEquals(new byte[]{3, 4}, gluePadding);
+        assertArrayEquals(new byte[]{5, 6}, appendData);
+
+        // Modifying the result must not affect the input arrays.
+        result[0] = 99;
+        result[2] = 99;
+        result[4] = 99;
+
+        assertArrayEquals(new byte[]{1, 2}, originalMessage);
+        assertArrayEquals(new byte[]{3, 4}, gluePadding);
+        assertArrayEquals(new byte[]{5, 6}, appendData);
+
+        // Modifying the input arrays must not affect the result.
+        originalMessage[1] = 88;
+        gluePadding[1] = 88;
+        appendData[1] = 88;
+
+        assertArrayEquals(
+                new byte[]{99, 2, 99, 4, 99, 6},
+                result);
+    }
+
+    @Test
+    void testNullMessageComponents() {
+        byte[] empty = new byte[0];
+
+        assertThrows(
+                NullPointerException.class,
+                () -> Md5LengthExtension.buildExtendedMessage(
+                        null, empty, empty));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> Md5LengthExtension.buildExtendedMessage(
+                        empty, null, empty));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> Md5LengthExtension.buildExtendedMessage(
+                        empty, empty, null));
     }
 }
