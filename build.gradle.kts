@@ -33,6 +33,13 @@ tasks.named<Jar>("jar") {
     from(configurations.runtimeClasspath.get().filterNot { it.isDirectory }.map { zipTree(it) })
 }
 
+tasks.withType<Javadoc>().configureEach {
+    (options as StandardJavadocDocletOptions).apply {
+        memberLevel = JavadocMemberLevel.PACKAGE
+        encoding = "UTF-8"
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
 }
