@@ -2,6 +2,8 @@ package crypto;
 
 import java.util.Arrays;
 import java.util.Objects;
+import model.LengthExtensionRequest;
+import model.LengthExtensionResult;
 
 /**
  * Provides MD5-specific operations for performing hash length extensions.
@@ -13,6 +15,55 @@ public final class Md5LengthExtension {
 
     /** Prevents instantiation of this stateless utility class. */
     private Md5LengthExtension() {}
+
+    /**
+     * Performs an MD5 hash length extension operation using the supplied request.
+     *
+     * <p>Reconstructs the original chaining state and glue padding using the known digest, original
+     * message length, and assumed secret prefix length. Continues hashing from the reconstructed
+     * state to calculate the extended digest.
+     *
+     * <p>The resulting extended message contains the original message, reconstructed glue padding,
+     * and appended data, excluding the secret prefix.
+     *
+     * <p>The cryptographic validity of the result depends on the supplied digest and assumed secret
+     * length being correct. This method cannot independently verify either against the unknown
+     * secret.
+     *
+     * @param request the parameters required to perform the length extension
+     * @return the extended message and its calculated hexadecimal digest
+     * @throws NullPointerException if the request is null
+     * @throws IllegalArgumentException if the original digest is not a valid 32-character
+     *     hexadecimal MD5 digest
+     * @throws ArithmeticException if a message length or array size calculation overflows
+     */
+    public static LengthExtensionResult extend(LengthExtensionRequest request) {
+        Objects.requireNonNull(request, "Request cannot be null");
+
+        // Extract request components.
+        byte[] originalMessage = request.originalMessage();
+        byte[] appendData = request.appendData();
+        long secretLength = request.secretLength();
+
+        // Reconstruct the original MD5 chaining state.
+        Md5State originalState = Md5State.fromDigest(request.originalDigest());
+
+        // Reconstruct the original glue padding.
+        byte[] gluePadding = gluePadding(secretLength, originalMessage.length);
+
+        // CHECKED ARITHMETIC: Calculate the total number of bytes
+        // previously processed, including the secret and glue padding.
+        long originalLength = Math.addExact(secretLength, originalMessage.length);
+        long processedLength = Math.addExact(originalLength, gluePadding.length);
+
+        // Construct the extended message, excluding the secret prefix.
+        byte[] extendedMessage = buildExtendedMessage(originalMessage, gluePadding, appendData);
+
+        // Resume hashing from the original chaining state.
+        Md5State extendedState = continueHash(originalState, processedLength, appendData);
+
+        return new LengthExtensionResult(extendedMessage, extendedState.toDigest());
+    }
 
     /**
      * Reconstructs the original MD5 glue padding using the assumed secret prefix length and the
