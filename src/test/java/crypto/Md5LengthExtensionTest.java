@@ -1,24 +1,26 @@
 package crypto;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static util.Bytes.bytes;
+
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import java.util.Arrays;
-import java.util.HexFormat;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static util.Bytes.bytes;
 
 class Md5LengthExtensionTest {
 
     @ParameterizedTest
     @CsvSource({
-            "0,  0, 64, 0000000000000000",
-            "16, 3, 45, 9800000000000000",
-            "16, 39, 9, b801000000000000",
-            "16, 40, 72, c001000000000000",
-            "8, 56, 64, 0002000000000000"
+        "0,  0, 64, 0000000000000000",
+        "16, 3, 45, 9800000000000000",
+        "16, 39, 9, b801000000000000",
+        "16, 40, 72, c001000000000000",
+        "8, 56, 64, 0002000000000000"
     })
     void testGluePadding(
             long secretLength,
@@ -76,21 +78,13 @@ class Md5LengthExtensionTest {
         byte[] empty = new byte[0];
         byte[] data = bytes(0x01, 0x02);
 
-        assertArrayEquals(
-                empty,
-                Md5LengthExtension.buildExtendedMessage(empty, empty, empty));
+        assertArrayEquals(empty, Md5LengthExtension.buildExtendedMessage(empty, empty, empty));
 
-        assertArrayEquals(
-                data,
-                Md5LengthExtension.buildExtendedMessage(data, empty, empty));
+        assertArrayEquals(data, Md5LengthExtension.buildExtendedMessage(data, empty, empty));
 
-        assertArrayEquals(
-                data,
-                Md5LengthExtension.buildExtendedMessage(empty, data, empty));
+        assertArrayEquals(data, Md5LengthExtension.buildExtendedMessage(empty, data, empty));
 
-        assertArrayEquals(
-                data,
-                Md5LengthExtension.buildExtendedMessage(empty, empty, data));
+        assertArrayEquals(data, Md5LengthExtension.buildExtendedMessage(empty, empty, data));
     }
 
     @Test
@@ -99,12 +93,10 @@ class Md5LengthExtensionTest {
         byte[] gluePadding = bytes(0x80, 0x00);
         byte[] appendData = bytes(0xfe, 0xab);
 
-        byte[] actual = Md5LengthExtension.buildExtendedMessage(
-                originalMessage, gluePadding, appendData);
+        byte[] actual =
+                Md5LengthExtension.buildExtendedMessage(originalMessage, gluePadding, appendData);
 
-        assertEquals(
-                "00ff8000feab",
-                HexFormat.of().formatHex(actual));
+        assertEquals("00ff8000feab", HexFormat.of().formatHex(actual));
     }
 
     @Test
@@ -113,30 +105,28 @@ class Md5LengthExtensionTest {
         byte[] gluePadding = {3, 4};
         byte[] appendData = {5, 6};
 
-        byte[] result = Md5LengthExtension.buildExtendedMessage(
-                originalMessage, gluePadding, appendData);
+        byte[] result =
+                Md5LengthExtension.buildExtendedMessage(originalMessage, gluePadding, appendData);
 
-        assertArrayEquals(new byte[]{1, 2}, originalMessage);
-        assertArrayEquals(new byte[]{3, 4}, gluePadding);
-        assertArrayEquals(new byte[]{5, 6}, appendData);
+        assertArrayEquals(new byte[] {1, 2}, originalMessage);
+        assertArrayEquals(new byte[] {3, 4}, gluePadding);
+        assertArrayEquals(new byte[] {5, 6}, appendData);
 
         // Modifying the result must not affect the input arrays.
         result[0] = 99;
         result[2] = 99;
         result[4] = 99;
 
-        assertArrayEquals(new byte[]{1, 2}, originalMessage);
-        assertArrayEquals(new byte[]{3, 4}, gluePadding);
-        assertArrayEquals(new byte[]{5, 6}, appendData);
+        assertArrayEquals(new byte[] {1, 2}, originalMessage);
+        assertArrayEquals(new byte[] {3, 4}, gluePadding);
+        assertArrayEquals(new byte[] {5, 6}, appendData);
 
         // Modifying the input arrays must not affect the result.
         originalMessage[1] = 88;
         gluePadding[1] = 88;
         appendData[1] = 88;
 
-        assertArrayEquals(
-                new byte[]{99, 2, 99, 4, 99, 6},
-                result);
+        assertArrayEquals(new byte[] {99, 2, 99, 4, 99, 6}, result);
     }
 
     @Test
@@ -145,17 +135,102 @@ class Md5LengthExtensionTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> Md5LengthExtension.buildExtendedMessage(
-                        null, empty, empty));
+                () -> Md5LengthExtension.buildExtendedMessage(null, empty, empty));
 
         assertThrows(
                 NullPointerException.class,
-                () -> Md5LengthExtension.buildExtendedMessage(
-                        empty, null, empty));
+                () -> Md5LengthExtension.buildExtendedMessage(empty, null, empty));
 
         assertThrows(
                 NullPointerException.class,
-                () -> Md5LengthExtension.buildExtendedMessage(
-                        empty, empty, null));
+                () -> Md5LengthExtension.buildExtendedMessage(empty, empty, null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3,   0", "3,   1", "3,  55", "3,  56", "3,  64", "56, 65", "120, 129", "0, 128"})
+    void testHashContinuation(int originalLength, int appendLength)
+            throws NoSuchAlgorithmException {
+
+        byte[] original = new byte[originalLength];
+        byte[] appendData = new byte[appendLength];
+
+        new Random(42).nextBytes(original);
+        new Random(43).nextBytes(appendData);
+
+        MessageDigest md5 = MessageDigest.getInstance("MD5");
+
+        // Calculate the original digest and reconstruct its state.
+        String originalDigest = HexFormat.of().formatHex(md5.digest(original));
+
+        Md5State originalState = Md5State.fromDigest(originalDigest);
+
+        // Determine the number of bytes previously processed.
+        byte[] gluePadding = Md5Padding.generate(original.length);
+
+        long processedLength = (long) original.length + gluePadding.length;
+
+        // Calculate the reference digest using Java's MD5 implementation.
+        md5.update(original);
+        md5.update(gluePadding);
+
+        String expected = HexFormat.of().formatHex(md5.digest(appendData));
+
+        // Calculate the digest using our continuation implementation.
+        Md5State actual =
+                Md5LengthExtension.continueHash(originalState, processedLength, appendData);
+
+        assertEquals(expected, actual.toDigest());
+    }
+
+    @Test
+    void testContinuationFromInitialState() throws NoSuchAlgorithmException {
+
+        byte[] data = bytes(0x00, 0x80, 0xff, 0xab);
+
+        String expected = HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(data));
+
+        Md5State actual = Md5LengthExtension.continueHash(Md5State.initial(), 0, data);
+
+        assertEquals(expected, actual.toDigest());
+    }
+
+    @Test
+    void testInvalidProcessedLengths() {
+        Md5State state = Md5State.initial();
+        byte[] data = bytes(0x01);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5LengthExtension.continueHash(state, -64, data));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5LengthExtension.continueHash(state, 63, data));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Md5LengthExtension.continueHash(state, 65, data));
+    }
+
+    @Test
+    void testNullContinuationInputs() {
+        assertThrows(
+                NullPointerException.class,
+                () -> Md5LengthExtension.continueHash(null, 64, bytes()));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> Md5LengthExtension.continueHash(Md5State.initial(), 64, null));
+    }
+
+    @Test
+    void testContinuationLengthOverflow() {
+        long largestAlignedLength = Long.MAX_VALUE - (Long.MAX_VALUE % 64);
+
+        assertThrows(
+                ArithmeticException.class,
+                () ->
+                        Md5LengthExtension.continueHash(
+                                Md5State.initial(), largestAlignedLength, new byte[64]));
     }
 }

@@ -1,5 +1,6 @@
 package crypto;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -10,11 +11,8 @@ import java.util.Objects;
  */
 public final class Md5LengthExtension {
 
-    /**
-     * Prevents instantiation of this stateless utility class.
-     */
-    private Md5LengthExtension() {
-    }
+    /** Prevents instantiation of this stateless utility class. */
+    private Md5LengthExtension() {}
 
     /**
      * Reconstructs the original MD5 glue padding using the assumed secret prefix length and the
@@ -24,12 +22,12 @@ public final class Md5LengthExtension {
      * message. Neither the contents of the secret nor the contents of the original message are
      * required.
      *
-     * @param secretLength          the assumed secret prefix length in bytes
+     * @param secretLength the assumed secret prefix length in bytes
      * @param originalMessageLength the known message length in bytes, excluding the secret prefix
      * @return the reconstructed MD5 glue padding
      * @throws IllegalArgumentException if either length is negative
-     * @throws ArithmeticException      if the combined length exceeds the representable range of a Java
-     *                                  long
+     * @throws ArithmeticException if the combined length exceeds the representable range of a Java
+     *     long
      */
     static byte[] gluePadding(long secretLength, int originalMessageLength) {
 
@@ -55,12 +53,12 @@ public final class Md5LengthExtension {
      * operation.
      *
      * @param originalMessage the known original message bytes
-     * @param gluePadding     the reconstructed MD5 glue padding
-     * @param appendData      the additional bytes to append
+     * @param gluePadding the reconstructed MD5 glue padding
+     * @param appendData the additional bytes to append
      * @return a newly allocated byte array containing the extended message
      * @throws NullPointerException if any input array is null
-     * @throws ArithmeticException  if the combined length exceeds the representable range of a Java
-     *                              int
+     * @throws ArithmeticException if the combined length exceeds the representable range of a Java
+     *     int
      */
     static byte[] buildExtendedMessage(
             byte[] originalMessage, byte[] gluePadding, byte[] appendData) {
@@ -85,5 +83,62 @@ public final class Md5LengthExtension {
         System.arraycopy(appendData, 0, extendedMessage, appendOffset, appendData.length);
 
         return extendedMessage;
+    }
+
+    /**
+     * Continues MD5 hashing from an existing chaining state.
+     *
+     * <p>The processed length must include all previously compressed bytes, including any original
+     * glue padding, and must be aligned to the MD5 block size of 64 bytes.
+     *
+     * <p>Final padding is calculated using the combined length of the previously processed bytes
+     * and the additional data, as required by RFC 1321.
+     *
+     * <p>Neither the supplied state nor the additional data is modified.
+     *
+     * @param state the existing MD5 chaining state
+     * @param processedLength the number of bytes previously processed
+     * @param appendData the additional bytes to process
+     * @return the final MD5 chaining state after processing the additional data and final padding
+     * @throws NullPointerException if the state or append data is null
+     * @throws IllegalArgumentException if the processed length is negative or not aligned to the
+     *     MD5 block size
+     * @throws ArithmeticException if a message length or array size calculation overflows
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc1321">RFC 1321</a>
+     */
+    static Md5State continueHash(Md5State state, long processedLength, byte[] appendData) {
+
+        Objects.requireNonNull(state, "MD5 state cannot be null");
+        Objects.requireNonNull(appendData, "Append data cannot be null");
+
+        if (processedLength < 0 || processedLength % 64 != 0) {
+            throw new IllegalArgumentException(
+                    "Processed length must be a non-negative multiple of 64");
+        }
+
+        // CHECKED ARITHMETIC: Prevent overflow when calculating
+        // the total message length before final padding.
+        long messageLength = Math.addExact(processedLength, appendData.length);
+
+        byte[] padding = Md5Padding.generate(messageLength);
+
+        // CHECKED ARITHMETIC: Prevent overflow when calculating
+        // the allocation size of the remaining message blocks.
+        int remainingLength = Math.addExact(appendData.length, padding.length);
+
+        byte[] remainingData = Arrays.copyOf(appendData, remainingLength);
+
+        System.arraycopy(padding, 0, remainingData, appendData.length, padding.length);
+
+        // Continue compression from the supplied chaining state.
+        Md5State currentState = state;
+
+        for (int offset = 0; offset < remainingData.length; offset += 64) {
+            byte[] block = Arrays.copyOfRange(remainingData, offset, offset + 64);
+
+            currentState = Md5Compression.compress(currentState, block);
+        }
+
+        return currentState;
     }
 }
