@@ -16,5 +16,8 @@ public enum DataEncoding {
     HEX,
 
     /** Standard Base64 representation of binary data. */
-    BASE64
+    BASE64,
+
+    /** Binary-safe URL percent encoding based on RFC 3986. */
+    URL_PERCENT
 }

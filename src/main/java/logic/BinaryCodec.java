@@ -1,5 +1,6 @@
 package logic;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -39,6 +40,7 @@ public final class BinaryCodec {
             case UTF8 -> decodeUtf8(text);
             case HEX -> HexFormat.of().parseHex(text);
             case BASE64 -> Base64.getDecoder().decode(text);
+            case URL_PERCENT -> decodeUrlPercent(text);
         };
     }
 
@@ -65,6 +67,7 @@ public final class BinaryCodec {
             case UTF8 -> encodeUtf8(data);
             case HEX -> HexFormat.of().formatHex(data);
             case BASE64 -> Base64.getEncoder().encodeToString(data);
+            case URL_PERCENT -> encodeUrlPercent(data);
         };
     }
 
@@ -104,5 +107,104 @@ public final class BinaryCodec {
         } catch (CharacterCodingException e) {
             throw new IllegalArgumentException("Data is not valid UTF-8", e);
         }
+    }
+
+    /**
+     * Converts a URL percent-encoded representation into raw binary data.
+     *
+     * <p>Percent escapes must contain exactly two hexadecimal digits. Both uppercase and lowercase
+     * hexadecimal digits are accepted.
+     *
+     * <p>Unencoded visible ASCII characters are preserved. A literal plus sign is interpreted as a
+     * plus sign rather than a space.
+     *
+     * <p>Unencoded whitespace, control characters, and non-ASCII characters are rejected. Percent
+     * escapes are decoded exactly once.
+     *
+     * @param text the percent-encoded representation
+     * @return the decoded binary data
+     * @throws IllegalArgumentException if the input contains malformed percent escapes or
+     *     unsupported unencoded characters
+     */
+    private static byte[] decodeUrlPercent(String text) {
+        ByteArrayOutputStream result = new ByteArrayOutputStream();
+
+        int offset = 0;
+
+        while (offset < text.length()) {
+            char current = text.charAt(offset);
+
+            if (current == '%') {
+                if (text.length() - offset < 3
+                        || !HexFormat.isHexDigit(text.charAt(offset + 1))
+                        || !HexFormat.isHexDigit(text.charAt(offset + 2))) {
+
+                    throw new IllegalArgumentException("Invalid percent escape at index " + offset);
+                }
+
+                int value = HexFormat.fromHexDigits(text, offset + 1, offset + 3);
+
+                result.write(value);
+                offset += 3;
+
+            } else {
+                if (current < 0x21 || current > 0x7e) {
+                    throw new IllegalArgumentException("Unencoded character at index " + offset);
+                }
+
+                result.write(current);
+                offset++;
+            }
+        }
+
+        return result.toByteArray();
+    }
+
+    /**
+     * Converts binary data into a URL percent-encoded representation.
+     *
+     * <p>Unreserved ASCII characters are preserved. All other byte values are represented using a
+     * percent sign followed by two uppercase hexadecimal digits.
+     *
+     * <p>No character encoding transformations are performed.
+     *
+     * @param data the binary data to encode
+     * @return the percent-encoded representation
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc3986">RFC 3986</a>
+     */
+    private static String encodeUrlPercent(byte[] data) {
+        StringBuilder result = new StringBuilder();
+        HexFormat hex = HexFormat.of().withUpperCase();
+
+        for (byte value : data) {
+            int unsigned = Byte.toUnsignedInt(value);
+
+            if (isUnreserved(unsigned)) {
+                result.append((char) unsigned);
+            } else {
+                result.append('%');
+                hex.toHexDigits(result, value);
+            }
+        }
+
+        return result.toString();
+    }
+
+    /**
+     * Determines whether an unsigned byte value represents an unreserved ASCII character as defined
+     * in RFC 3986, Section 2.3.
+     *
+     * @param value the unsigned byte value to examine
+     * @return true if the value represents an unreserved ASCII character
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc3986">RFC 3986</a>
+     */
+    private static boolean isUnreserved(int value) {
+        return (value >= 'A' && value <= 'Z')
+                || (value >= 'a' && value <= 'z')
+                || (value >= '0' && value <= '9')
+                || value == '-'
+                || value == '.'
+                || value == '_'
+                || value == '~';
     }
 }

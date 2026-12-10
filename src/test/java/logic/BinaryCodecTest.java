@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BinaryCodecTest {
 
@@ -26,7 +27,7 @@ class BinaryCodecTest {
     @ParameterizedTest
     @EnumSource(
             value = DataEncoding.class,
-            names = {"HEX", "BASE64"})
+            names = {"HEX", "BASE64", "URL_PERCENT"})
     void testAllByteValues(DataEncoding encoding) {
         byte[] original = bytes(IntStream.range(0, 256).toArray());
 
@@ -80,5 +81,50 @@ class BinaryCodecTest {
         assertThrows(NullPointerException.class, () -> BinaryCodec.encode(null, bytes()));
 
         assertThrows(NullPointerException.class, () -> BinaryCodec.encode(DataEncoding.HEX, null));
+    }
+
+    @Test
+    void testUrlPercentEncoding() {
+        byte[] original = bytes(0x41, 0x20, 0x2b, 0x25, 0x00, 0x80, 0xff, 0x7e);
+
+        String expected = "A%20%2B%25%00%80%FF~";
+
+        assertEquals(expected, BinaryCodec.encode(DataEncoding.URL_PERCENT, original));
+
+        assertArrayEquals(original, BinaryCodec.decode(DataEncoding.URL_PERCENT, expected));
+    }
+
+    @Test
+    void testUrlUnreservedCharacters() {
+        String unreserved =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "abcdefghijklmnopqrstuvwxyz" + "0123456789-._~";
+
+        byte[] original = BinaryCodec.decode(DataEncoding.UTF8, unreserved);
+
+        assertEquals(unreserved, BinaryCodec.encode(DataEncoding.URL_PERCENT, original));
+
+        assertArrayEquals(original, BinaryCodec.decode(DataEncoding.URL_PERCENT, unreserved));
+    }
+
+    @Test
+    void testMixedUrlPercentEncoding() {
+        byte[] expected = bytes(0x61, 0x2b, 0x62, 0x2f, 0x2b, 0xaf);
+
+        assertArrayEquals(expected, BinaryCodec.decode(DataEncoding.URL_PERCENT, "a+b/%2b%aF"));
+    }
+
+    @Test
+    void testSinglePassUrlDecoding() {
+        byte[] expected = bytes(0x25, 0x32, 0x30);
+
+        assertArrayEquals(expected, BinaryCodec.decode(DataEncoding.URL_PERCENT, "%2520"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"%", "%A", "%GG", "%0G", "%G0", "é", " ", "\n", "%ＦＦ"})
+    void testInvalidUrlPercentEncoding(String input) {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.decode(DataEncoding.URL_PERCENT, input));
     }
 }
