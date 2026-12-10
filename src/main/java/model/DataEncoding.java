@@ -1,0 +1,20 @@
+package model;
+
+/**
+ * Identifies the textual representations supported for binary input and output throughout the
+ * application.
+ *
+ * <p>Encodings affect only the representation of data and do not alter the underlying cryptographic
+ * operations.
+ */
+public enum DataEncoding {
+
+    /** Unicode text represented using UTF-8. */
+    UTF8,
+
+    /** Hexadecimal representation of binary data. */
+    HEX,
+
+    /** Standard Base64 representation of binary data. */
+    BASE64
+}

@@ -1,45 +1,37 @@
 package logic;
 
 import crypto.Md5LengthExtension;
+import java.util.Objects;
 import model.HashAlgorithm;
 import model.LengthExtensionRequest;
 import model.LengthExtensionResult;
 
-import java.util.Objects;
-
 /**
- * Provides an algorithm-independent interface for performing hash length
- * extension operations.
+ * Provides an algorithm-independent interface for performing hash length extension operations.
  *
- * <p>Delegates cryptographic operations to the implementation associated
- * with the selected hashing algorithm.
+ * <p>Delegates cryptographic operations to the implementation associated with the selected hashing
+ * algorithm.
  *
- * <p>This service is stateless and independent of the user interface
- * and Burp Suite integration layers.
+ * <p>This service is stateless and independent of the user interface and Burp Suite integration
+ * layers.
  */
 public final class LengthExtensionService {
 
-    /**
-     * Creates a stateless length extension service.
-     */
-    public LengthExtensionService() {
-    }
+    /** Creates a stateless length extension service. */
+    public LengthExtensionService() {}
 
     /**
      * Performs a length extension operation using the selected algorithm.
      *
      * @param algorithm the hashing algorithm to use
-     * @param request   the parameters required for the operation
+     * @param request the parameters required for the operation
      * @return the extended message and its calculated digest
-     * @throws NullPointerException     if the algorithm or request is null
-     * @throws IllegalArgumentException if the request contains invalid
-     *                                  algorithm-specific parameters
-     * @throws ArithmeticException      if a message length or array size
-     *                                  calculation overflows
+     * @throws NullPointerException if the algorithm or request is null
+     * @throws IllegalArgumentException if the request contains invalid algorithm-specific
+     *     parameters
+     * @throws ArithmeticException if a message length or array size calculation overflows
      */
-    public LengthExtensionResult extend(
-            HashAlgorithm algorithm,
-            LengthExtensionRequest request) {
+    public LengthExtensionResult extend(HashAlgorithm algorithm, LengthExtensionRequest request) {
 
         Objects.requireNonNull(algorithm, "Hash algorithm cannot be null");
         Objects.requireNonNull(request, "Request cannot be null");

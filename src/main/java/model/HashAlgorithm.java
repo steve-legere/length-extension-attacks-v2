@@ -1,11 +1,10 @@
 package model;
 
 /**
- * Identifies the hashing algorithms supported by the length extension
- * application.
+ * Identifies the hashing algorithms supported by the length extension application.
  *
- * <p>Each enumeration constant represents an algorithm for which a
- * length extension implementation is available.
+ * <p>Each enumeration constant represents an algorithm for which a length extension implementation
+ * is available.
  */
 public enum HashAlgorithm {
 

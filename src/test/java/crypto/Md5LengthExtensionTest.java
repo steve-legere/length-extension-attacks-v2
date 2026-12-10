@@ -1,10 +1,7 @@
 package crypto;
 
-import model.LengthExtensionRequest;
-import model.LengthExtensionResult;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import static org.junit.jupiter.api.Assertions.*;
+import static util.Bytes.bytes;
 
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
@@ -12,19 +9,21 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Random;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static util.Bytes.bytes;
+import model.LengthExtensionRequest;
+import model.LengthExtensionResult;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class Md5LengthExtensionTest {
 
     @ParameterizedTest
     @CsvSource({
-            "0,  0, 64, 0000000000000000",
-            "16, 3, 45, 9800000000000000",
-            "16, 39, 9, b801000000000000",
-            "16, 40, 72, c001000000000000",
-            "8, 56, 64, 0002000000000000"
+        "0,  0, 64, 0000000000000000",
+        "16, 3, 45, 9800000000000000",
+        "16, 39, 9, b801000000000000",
+        "16, 40, 72, c001000000000000",
+        "8, 56, 64, 0002000000000000"
     })
     void testGluePadding(
             long secretLength,
@@ -112,25 +111,25 @@ class Md5LengthExtensionTest {
         byte[] result =
                 Md5LengthExtension.buildExtendedMessage(originalMessage, gluePadding, appendData);
 
-        assertArrayEquals(new byte[]{1, 2}, originalMessage);
-        assertArrayEquals(new byte[]{3, 4}, gluePadding);
-        assertArrayEquals(new byte[]{5, 6}, appendData);
+        assertArrayEquals(new byte[] {1, 2}, originalMessage);
+        assertArrayEquals(new byte[] {3, 4}, gluePadding);
+        assertArrayEquals(new byte[] {5, 6}, appendData);
 
         // Modifying the result must not affect the input arrays.
         result[0] = 99;
         result[2] = 99;
         result[4] = 99;
 
-        assertArrayEquals(new byte[]{1, 2}, originalMessage);
-        assertArrayEquals(new byte[]{3, 4}, gluePadding);
-        assertArrayEquals(new byte[]{5, 6}, appendData);
+        assertArrayEquals(new byte[] {1, 2}, originalMessage);
+        assertArrayEquals(new byte[] {3, 4}, gluePadding);
+        assertArrayEquals(new byte[] {5, 6}, appendData);
 
         // Modifying the input arrays must not affect the result.
         originalMessage[1] = 88;
         gluePadding[1] = 88;
         appendData[1] = 88;
 
-        assertArrayEquals(new byte[]{99, 2, 99, 4, 99, 6}, result);
+        assertArrayEquals(new byte[] {99, 2, 99, 4, 99, 6}, result);
     }
 
     @Test
@@ -312,17 +311,17 @@ class Md5LengthExtensionTest {
 
     @ParameterizedTest
     @CsvSource({
-            "0,   0,    0, 64, 0000000000000000",
-            "0,   3,    1, 61, 1800000000000000",
-            "16, 39,   55,  9, b801000000000000",
-            "16, 40,   56, 72, c001000000000000",
-            "1,  62,   63, 65, f801000000000000",
-            "32, 32,   64, 64, 0002000000000000",
-            "16, 49,   65, 63, 0802000000000000",
-            "32, 87,  119,  9, b803000000000000",
-            "32, 88,  120, 72, c003000000000000",
-            "64, 64,  129, 64, 0004000000000000",
-            "128, 257, 1024, 63, 080c000000000000"
+        "0,   0,    0, 64, 0000000000000000",
+        "0,   3,    1, 61, 1800000000000000",
+        "16, 39,   55,  9, b801000000000000",
+        "16, 40,   56, 72, c001000000000000",
+        "1,  62,   63, 65, f801000000000000",
+        "32, 32,   64, 64, 0002000000000000",
+        "16, 49,   65, 63, 0802000000000000",
+        "32, 87,  119,  9, b803000000000000",
+        "32, 88,  120, 72, c003000000000000",
+        "64, 64,  129, 64, 0004000000000000",
+        "128, 257, 1024, 63, 080c000000000000"
     })
     void testEndToEndLengthExtension(
             int secretLength,
@@ -346,34 +345,30 @@ class Md5LengthExtensionTest {
         // Calculate the original reference digest.
         md5.update(secret);
 
-        String originalDigest = HexFormat.of()
-                .formatHex(md5.digest(originalMessage));
+        String originalDigest = HexFormat.of().formatHex(md5.digest(originalMessage));
 
         // Construct the expected padding independently of our engine.
-        byte[] expectedPadding = HexFormat.of().parseHex(
-                "80"
-                        + "00".repeat(expectedPaddingLength - 9)
-                        + expectedBitLength);
+        byte[] expectedPadding =
+                HexFormat.of()
+                        .parseHex(
+                                "80" + "00".repeat(expectedPaddingLength - 9) + expectedBitLength);
 
         // Construct the expected extended message.
-        byte[] expectedMessage = ByteBuffer.allocate(
-                        originalLength + expectedPaddingLength + appendLength)
-                .put(originalMessage)
-                .put(expectedPadding)
-                .put(appendData)
-                .array();
+        byte[] expectedMessage =
+                ByteBuffer.allocate(originalLength + expectedPaddingLength + appendLength)
+                        .put(originalMessage)
+                        .put(expectedPadding)
+                        .put(appendData)
+                        .array();
 
         // Calculate the expected digest using Java's MD5 implementation.
         md5.update(secret);
 
-        String expectedDigest = HexFormat.of()
-                .formatHex(md5.digest(expectedMessage));
+        String expectedDigest = HexFormat.of().formatHex(md5.digest(expectedMessage));
 
-        LengthExtensionRequest request = new LengthExtensionRequest(
-                originalMessage,
-                originalDigest,
-                secretLength,
-                appendData);
+        LengthExtensionRequest request =
+                new LengthExtensionRequest(
+                        originalMessage, originalDigest, secretLength, appendData);
 
         LengthExtensionResult result = Md5LengthExtension.extend(request);
 
@@ -382,8 +377,7 @@ class Md5LengthExtensionTest {
     }
 
     @Test
-    void testIncorrectSecretLength()
-            throws NoSuchAlgorithmException {
+    void testIncorrectSecretLength() throws NoSuchAlgorithmException {
 
         byte[] secret = bytes(0xde, 0xad, 0xbe, 0xef);
         byte[] originalMessage = bytes(0x00, 0xff, 0x80, 0x61, 0x62);
@@ -391,37 +385,28 @@ class Md5LengthExtensionTest {
 
         String originalDigest = "912679331fa3047d4ddd866c03e3056f";
 
-        LengthExtensionResult correctResult = Md5LengthExtension.extend(
-                new LengthExtensionRequest(
-                        originalMessage,
-                        originalDigest,
-                        4,
-                        appendData));
+        LengthExtensionResult correctResult =
+                Md5LengthExtension.extend(
+                        new LengthExtensionRequest(originalMessage, originalDigest, 4, appendData));
 
-        LengthExtensionResult incorrectResult = Md5LengthExtension.extend(
-                new LengthExtensionRequest(
-                        originalMessage,
-                        originalDigest,
-                        5,
-                        appendData));
+        LengthExtensionResult incorrectResult =
+                Md5LengthExtension.extend(
+                        new LengthExtensionRequest(originalMessage, originalDigest, 5, appendData));
 
         // Both assumptions produce the same processed block count.
-        assertEquals(
-                correctResult.extendedDigest(),
-                incorrectResult.extendedDigest());
+        assertEquals(correctResult.extendedDigest(), incorrectResult.extendedDigest());
 
         // The reconstructed messages differ in length.
         assertNotEquals(
-                correctResult.extendedMessage().length,
-                incorrectResult.extendedMessage().length);
+                correctResult.extendedMessage().length, incorrectResult.extendedMessage().length);
 
         // Independently validate the incorrect result using the actual secret.
         MessageDigest md5 = MessageDigest.getInstance("MD5");
 
         md5.update(secret);
 
-        String actualDigest = HexFormat.of().formatHex(
-                md5.digest(incorrectResult.extendedMessage()));
+        String actualDigest =
+                HexFormat.of().formatHex(md5.digest(incorrectResult.extendedMessage()));
 
         assertNotEquals(incorrectResult.extendedDigest(), actualDigest);
     }
