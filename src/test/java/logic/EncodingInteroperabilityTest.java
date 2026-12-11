@@ -1,0 +1,152 @@
+package logic;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.stream.Stream;
+import model.DataEncoding;
+import model.HashAlgorithm;
+import model.LengthExtensionRequest;
+import model.LengthExtensionResult;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+class EncodingInteroperabilityTest {
+
+    private static final String ORIGINAL_DIGEST = "912679331fa3047d4ddd866c03e3056f";
+
+    private static final String EXTENDED_DIGEST = "50e5297800ba819586a8998b88fc344c";
+
+    private static final String EXTENDED_HEX =
+            "00ff80616280" + "00".repeat(46) + "4800000000000000" + "fe0042";
+
+    private final LengthExtensionService service = new LengthExtensionService();
+
+    /**
+     * Generates every combination of binary-safe original message, appended data, and output
+     * encodings.
+     *
+     * @return the 27 encoding combinations and their reference values
+     */
+    private static Stream<Arguments> encodingCombinations() {
+
+        Map<DataEncoding, String> originalInputs =
+                Map.of(
+                        DataEncoding.HEX, "00ff806162",
+                        DataEncoding.BASE64, "AP+AYWI=",
+                        DataEncoding.URL_PERCENT, "%00%FF%80ab");
+
+        Map<DataEncoding, String> appendInputs =
+                Map.of(
+                        DataEncoding.HEX, "fe0042",
+                        DataEncoding.BASE64, "/gBC",
+                        DataEncoding.URL_PERCENT, "%FE%00B");
+
+        Map<DataEncoding, String> expectedOutputs =
+                Map.of(
+                        DataEncoding.HEX,
+                        EXTENDED_HEX,
+                        DataEncoding.BASE64,
+                        "AP+AYWK" + "A".repeat(62) + "EgAAAAAAAAA/gBC",
+                        DataEncoding.URL_PERCENT,
+                        "%00%FF%80ab%80" + "%00".repeat(46) + "H" + "%00".repeat(7) + "%FE%00B");
+
+        Stream.Builder<Arguments> combinations = Stream.builder();
+
+        for (var original : originalInputs.entrySet()) {
+            for (var append : appendInputs.entrySet()) {
+                for (var output : expectedOutputs.entrySet()) {
+
+                    combinations.add(
+                            Arguments.of(
+                                    original.getKey(),
+                                    original.getValue(),
+                                    append.getKey(),
+                                    append.getValue(),
+                                    output.getKey(),
+                                    output.getValue()));
+                }
+            }
+        }
+
+        return combinations.build();
+    }
+
+    @ParameterizedTest(name = "{0} + {2} -> {4}")
+    @MethodSource("encodingCombinations")
+    void testEncodingInteroperability(
+            DataEncoding originalEncoding,
+            String originalText,
+            DataEncoding appendEncoding,
+            String appendText,
+            DataEncoding outputEncoding,
+            String expectedOutput) {
+
+        byte[] originalMessage = BinaryCodec.decode(originalEncoding, originalText);
+
+        byte[] appendData = BinaryCodec.decode(appendEncoding, appendText);
+
+        LengthExtensionRequest request =
+                new LengthExtensionRequest(originalMessage, ORIGINAL_DIGEST, 4, appendData);
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+        byte[] extendedMessage = result.extendedMessage();
+
+        String encodedOutput = BinaryCodec.encode(outputEncoding, extendedMessage);
+
+        // Validate the underlying binary message.
+        assertArrayEquals(HexFormat.of().parseHex(EXTENDED_HEX), extendedMessage);
+
+        // Validate the cryptographic result.
+        assertEquals(EXTENDED_DIGEST, result.extendedDigest());
+
+        // Validate the exact textual output.
+        assertEquals(expectedOutput, encodedOutput);
+
+        // Verify that decoding the output recovers the original bytes.
+        assertArrayEquals(extendedMessage, BinaryCodec.decode(outputEncoding, encodedOutput));
+    }
+
+    @Test
+    void testMixedUtf8AndUrlPercentInput() {
+
+        byte[] originalMessage = BinaryCodec.decode(DataEncoding.UTF8, "Aé");
+
+        byte[] appendData = BinaryCodec.decode(DataEncoding.URL_PERCENT, "%00%FF");
+
+        LengthExtensionRequest request =
+                new LengthExtensionRequest(
+                        originalMessage, "cb2f3604935d43240d03c2c4ca2628a1", 4, appendData);
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+        String expectedOutput = "A%C3%A9%80" + "%00".repeat(48) + "8" + "%00".repeat(7) + "%00%FF";
+
+        assertEquals("1453e9578ba728b9d8fe740d36c98cc2", result.extendedDigest());
+
+        assertEquals(
+                expectedOutput,
+                BinaryCodec.encode(DataEncoding.URL_PERCENT, result.extendedMessage()));
+    }
+
+    @Test
+    void testInvalidUtf8Output() {
+
+        LengthExtensionRequest request =
+                new LengthExtensionRequest(
+                        BinaryCodec.decode(DataEncoding.HEX, "00ff806162"),
+                        ORIGINAL_DIGEST,
+                        4,
+                        BinaryCodec.decode(DataEncoding.HEX, "fe0042"));
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.encode(DataEncoding.UTF8, result.extendedMessage()));
+    }
+}
