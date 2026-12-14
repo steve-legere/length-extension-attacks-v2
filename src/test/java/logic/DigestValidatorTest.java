@@ -2,6 +2,7 @@ package logic;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
 import model.HashAlgorithm;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,5 +74,35 @@ class DigestValidatorTest {
         assertFalse(DigestValidator.isHexadecimal(" ff "));
         assertFalse(DigestValidator.isHexadecimal("0xff"));
         assertFalse(DigestValidator.isHexadecimal("ＦＦ"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "1a97fb6b822bd7dde9fed7e62e0d3869",
+                "1A97FB6B822BD7DDE9FED7E62E0D3869",
+                "  1a97fb6b822bd7dde9fed7e62e0d3869  "
+            })
+    void testMatchingAlgorithmCandidates(String digest) {
+        assertEquals(List.of(HashAlgorithm.MD5), DigestValidator.findCandidates(digest));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " \t ", "123z", "ＦＦ", "1234 5678"})
+    void testMalformedDigestCandidates(String digest) {
+        assertTrue(DigestValidator.findCandidates(digest).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 31, 33})
+    void testUnsupportedDigestLengths(int length) {
+        String digest = "a".repeat(length);
+
+        assertTrue(DigestValidator.findCandidates(digest).isEmpty());
+    }
+
+    @Test
+    void testNullDigestCandidates() {
+        assertThrows(NullPointerException.class, () -> DigestValidator.findCandidates(null));
     }
 }

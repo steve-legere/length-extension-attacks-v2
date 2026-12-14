@@ -1,6 +1,8 @@
 package logic;
 
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Objects;
 import model.HashAlgorithm;
 
@@ -88,5 +90,33 @@ public final class DigestValidator {
         }
 
         return true;
+    }
+
+    /**
+     * Identifies supported hashing algorithms whose digest lengths match the supplied hexadecimal
+     * digest.
+     *
+     * <p>Leading and trailing whitespace is ignored. Empty or malformed hexadecimal input produces
+     * an empty candidate list.
+     *
+     * <p>A matching digest length does not establish which algorithm originally produced the
+     * digest.
+     *
+     * @param digest the hexadecimal digest to examine
+     * @return an unmodifiable list of matching supported algorithms
+     * @throws NullPointerException if the digest is null
+     */
+    public static List<HashAlgorithm> findCandidates(String digest) {
+        Objects.requireNonNull(digest, "Digest cannot be null");
+
+        String normalized = digest.strip();
+
+        if (!isHexadecimal(normalized)) {
+            return List.of();
+        }
+
+        return Arrays.stream(HashAlgorithm.values())
+                .filter(algorithm -> algorithm.digestLengthHex() == normalized.length())
+                .toList();
     }
 }
