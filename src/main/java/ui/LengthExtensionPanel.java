@@ -7,6 +7,7 @@ import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import logic.BinaryCodec;
+import logic.DigestValidator;
 import logic.LengthExtensionService;
 import model.DataEncoding;
 import model.HashAlgorithm;
@@ -30,6 +31,7 @@ public final class LengthExtensionPanel extends JPanel {
 
     private final JTextField secretLengthField = new JTextField(10);
     private final JTextField originalDigestField = new JTextField(40);
+    private final JLabel digestValidationLabel = new JLabel();
 
     // Message input components
     private final JTextArea originalMessageArea = new JTextArea(4, 50);
@@ -73,6 +75,8 @@ public final class LengthExtensionPanel extends JPanel {
         initializeComponents();
         initializeLayout();
         registerEventHandlers();
+
+        refreshDigestValidation();
     }
 
     /** Configures component defaults, editing permissions, and presentation behaviour. */
@@ -113,6 +117,17 @@ public final class LengthExtensionPanel extends JPanel {
         addField(form, row++, "Algorithm:", algorithmSelector);
         addField(form, row++, "Secret length (bytes):", secretLengthField);
         addField(form, row++, "Original digest:", originalDigestField);
+
+        GridBagConstraints validationConstraints = new GridBagConstraints();
+
+        validationConstraints.gridx = 1;
+        validationConstraints.gridy = row++;
+        validationConstraints.weightx = 1.0;
+        validationConstraints.fill = GridBagConstraints.HORIZONTAL;
+        validationConstraints.anchor = GridBagConstraints.WEST;
+        validationConstraints.insets = new Insets(0, 4, 4, 4);
+
+        form.add(digestValidationLabel, validationConstraints);
 
         addFullWidth(
                 form,
@@ -166,6 +181,7 @@ public final class LengthExtensionPanel extends JPanel {
                 event -> copyToClipboard(extendedMessageArea.getText()));
 
         registerResultInvalidation();
+        registerDigestValidation();
     }
 
     /**
@@ -246,15 +262,17 @@ public final class LengthExtensionPanel extends JPanel {
         JLabel titleLabel = new JLabel(title);
         titleLabel.setLabelFor(textArea);
 
-        JPanel encodingControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel encodingControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
 
         JLabel encodingLabel = new JLabel("Encoding:");
         encodingLabel.setLabelFor(encodingSelector);
 
         encodingControls.add(encodingLabel);
+        encodingControls.add(Box.createHorizontalStrut(6));
         encodingControls.add(encodingSelector);
 
         for (JComponent control : additionalControls) {
+            encodingControls.add(Box.createHorizontalStrut(6));
             encodingControls.add(control);
         }
 
@@ -434,5 +452,75 @@ public final class LengthExtensionPanel extends JPanel {
         originalEncodingSelector.addActionListener(event -> clearResults());
 
         appendEncodingSelector.addActionListener(event -> clearResults());
+    }
+
+    /**
+     * Validates the current original digest against the selected algorithm and updates the
+     * corresponding user interface feedback.
+     *
+     * <p>The Generate button is enabled only when the digest is syntactically valid for the
+     * selected algorithm.
+     */
+    private void refreshDigestValidation() {
+        HashAlgorithm algorithm = (HashAlgorithm) algorithmSelector.getSelectedItem();
+
+        // Not possible under current implementation (handled upstream in execution)
+        if (algorithm == null) {
+            digestValidationLabel.setText("Select a hashing algorithm.");
+            generateButton.setEnabled(false);
+            return;
+        }
+
+        String digest = originalDigestField.getText().strip();
+
+        DigestValidator.Status status = DigestValidator.validate(algorithm, digest);
+
+        String feedback =
+                switch (status) {
+                    case EMPTY -> "Enter a hexadecimal digest.";
+
+                    case INVALID_CHARACTERS -> "Digest contains non-hexadecimal characters.";
+
+                    case INCORRECT_LENGTH ->
+                            "Expected %d hexadecimal characters; received %d."
+                                    .formatted(algorithm.digestLengthHex(), digest.length());
+
+                    case VALID ->
+                            "Valid %s digest (%d bits)."
+                                    .formatted(algorithm, algorithm.digestLengthBits());
+                };
+
+        digestValidationLabel.setText(feedback);
+
+        generateButton.setEnabled(status == DigestValidator.Status.VALID);
+    }
+
+    /**
+     * Registers listeners that refresh digest validation whenever the original digest or selected
+     * hashing algorithm changes.
+     */
+    private void registerDigestValidation() {
+        originalDigestField
+                .getDocument()
+                .addDocumentListener(
+                        new DocumentListener() {
+
+                            @Override
+                            public void insertUpdate(DocumentEvent event) {
+                                refreshDigestValidation();
+                            }
+
+                            @Override
+                            public void removeUpdate(DocumentEvent event) {
+                                refreshDigestValidation();
+                            }
+
+                            @Override
+                            public void changedUpdate(DocumentEvent event) {
+                                refreshDigestValidation();
+                            }
+                        });
+
+        algorithmSelector.addActionListener(event -> refreshDigestValidation());
     }
 }
