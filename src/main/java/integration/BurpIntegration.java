@@ -1,8 +1,8 @@
 package integration;
 
 import burp.api.montoya.MontoyaApi;
-import logic.Calculator;
-import ui.CalculatorPanel;
+import logic.LengthExtensionService;
+import ui.LengthExtensionPanel;
 
 /**
  * Manages the registration and integration of application components with Burp Suite through the
@@ -28,25 +28,21 @@ public class BurpIntegration {
     }
 
     /**
-     * Initializes and registers the extension's application components with Burp Suite.
+     * Registers the extension and its graphical interface with Burp Suite.
      *
-     * <p>Configures the extension name, instantiates application dependencies, applies Burp's
-     * visual theme, registers the extension's user interface, and logs successful initialization.
-     *
-     * <p>Intended to be called once during extension initialization.
+     * <p>Creates the application service, initializes the length extension panel, applies Burp's
+     * visual theme, and registers the custom suite tab.
      */
     public void register() {
+        api.extension().setName("Length Extension Attacks V2");
 
-        api.extension().setName("Integer Calculator");
+        LengthExtensionService service = new LengthExtensionService();
+        LengthExtensionPanel panel = new LengthExtensionPanel(service);
 
-        // Instantiate application components and inject dependencies.
-        Calculator calculator = new Calculator();
-        CalculatorPanel panel = new CalculatorPanel(calculator);
-
-        // Apply Burp's visual theme before registering the suite tab.
         api.userInterface().applyThemeToComponent(panel);
-        api.userInterface().registerSuiteTab("Calculator", panel);
 
-        api.logging().logToOutput("Integer Calculator loaded.");
+        api.userInterface().registerSuiteTab("LEA", panel);
+
+        api.logging().logToOutput("Length Extension Attacks extension initialized successfully.");
     }
 }
