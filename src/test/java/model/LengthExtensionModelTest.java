@@ -1,7 +1,9 @@
 package model;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static util.Bytes.bytes;
 
+import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
 class LengthExtensionModelTest {
@@ -10,88 +12,153 @@ class LengthExtensionModelTest {
 
     @Test
     void testRequestCreation() {
-        LengthExtensionRequest request =
-                new LengthExtensionRequest(new byte[] {1, 2, 3}, DIGEST, 16, new byte[] {4, 5, 6});
+        byte[] digest = HexFormat.of().parseHex(DIGEST);
 
-        assertArrayEquals(new byte[] {1, 2, 3}, request.originalMessage());
-        assertEquals(DIGEST, request.originalDigest());
-        assertEquals(16, request.secretLength());
-        assertArrayEquals(new byte[] {4, 5, 6}, request.appendData());
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(bytes(1, 2, 3), digest, 16, bytes(4, 5, 6));
+
+        assertArrayEquals(bytes(1, 2, 3), request.originalMessage());
+        assertArrayEquals(digest, request.originalDigestBytes());
+        assertEquals(16L, request.secretLength());
+        assertArrayEquals(bytes(4, 5, 6), request.appendData());
     }
 
     @Test
     void testNegativeSecretLength() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new LengthExtensionRequest(new byte[0], DIGEST, -1, new byte[0]));
+                () ->
+                        LengthExtensionRequest.fromDigestBytes(
+                                bytes(), HexFormat.of().parseHex(DIGEST), -1, bytes()));
     }
 
     @Test
     void testNullRequestInputs() {
-        assertThrows(
-                NullPointerException.class,
-                () -> new LengthExtensionRequest(null, DIGEST, 16, new byte[0]));
+        byte[] digest = HexFormat.of().parseHex(DIGEST);
 
         assertThrows(
                 NullPointerException.class,
-                () -> new LengthExtensionRequest(new byte[0], null, 16, new byte[0]));
+                () -> LengthExtensionRequest.fromDigestBytes(null, digest, 16, bytes()));
 
         assertThrows(
                 NullPointerException.class,
-                () -> new LengthExtensionRequest(new byte[0], DIGEST, 16, null));
+                () -> LengthExtensionRequest.fromDigestBytes(bytes(), null, 16, bytes()));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> LengthExtensionRequest.fromDigestBytes(bytes(), digest, 16, null));
     }
 
     @Test
     void testRequestDefensiveCopying() {
-        byte[] message = {1, 2, 3};
-        byte[] appendData = {4, 5, 6};
+        byte[] message = bytes(1, 2, 3);
+        byte[] digest = HexFormat.of().parseHex(DIGEST);
+        byte[] appendData = bytes(4, 5, 6);
+
+        byte[] expectedDigest = digest.clone();
 
         LengthExtensionRequest request =
-                new LengthExtensionRequest(message, DIGEST, 16, appendData);
+                LengthExtensionRequest.fromDigestBytes(message, digest, 16, appendData);
 
-        // Attempt to modify the original arrays
+        // Attempt to modify the original arrays.
         message[0] = 99;
+        digest[0] = 0x00;
         appendData[0] = 99;
 
-        assertArrayEquals(new byte[] {1, 2, 3}, request.originalMessage());
-        assertArrayEquals(new byte[] {4, 5, 6}, request.appendData());
+        assertArrayEquals(bytes(1, 2, 3), request.originalMessage());
+        assertArrayEquals(expectedDigest, request.originalDigestBytes());
+        assertArrayEquals(bytes(4, 5, 6), request.appendData());
 
-        // Attempt to modify arrays through the accessors
+        // Attempt to modify arrays through the accessors.
         request.originalMessage()[0] = 99;
+        request.originalDigestBytes()[0] = 0x00;
         request.appendData()[0] = 99;
 
-        assertArrayEquals(new byte[] {1, 2, 3}, request.originalMessage());
-        assertArrayEquals(new byte[] {4, 5, 6}, request.appendData());
+        assertArrayEquals(bytes(1, 2, 3), request.originalMessage());
+        assertArrayEquals(expectedDigest, request.originalDigestBytes());
+        assertArrayEquals(bytes(4, 5, 6), request.appendData());
     }
 
     @Test
     void testResultCreation() {
-        LengthExtensionResult result = new LengthExtensionResult(new byte[] {1, 2, 3}, DIGEST);
+        byte[] digest = HexFormat.of().parseHex(DIGEST);
 
-        assertArrayEquals(new byte[] {1, 2, 3}, result.extendedMessage());
-        assertEquals(DIGEST, result.extendedDigest());
+        LengthExtensionResult result =
+                LengthExtensionResult.fromDigestBytes(bytes(1, 2, 3), digest);
+
+        assertArrayEquals(bytes(1, 2, 3), result.extendedMessage());
+        assertArrayEquals(digest, result.extendedDigestBytes());
     }
 
     @Test
     void testResultDefensiveCopying() {
-        byte[] message = {1, 2, 3};
+        byte[] message = bytes(1, 2, 3);
+        byte[] digest = HexFormat.of().parseHex(DIGEST);
 
-        LengthExtensionResult result = new LengthExtensionResult(message, DIGEST);
+        byte[] expectedDigest = digest.clone();
 
+        LengthExtensionResult result = LengthExtensionResult.fromDigestBytes(message, digest);
+
+        // Attempt to modify the original arrays.
         message[0] = 99;
+        digest[0] = 0x00;
 
-        assertArrayEquals(new byte[] {1, 2, 3}, result.extendedMessage());
+        assertArrayEquals(bytes(1, 2, 3), result.extendedMessage());
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
 
+        // Attempt to modify arrays through the accessors.
         result.extendedMessage()[0] = 99;
+        result.extendedDigestBytes()[0] = 0x00;
 
-        assertArrayEquals(new byte[] {1, 2, 3}, result.extendedMessage());
+        assertArrayEquals(bytes(1, 2, 3), result.extendedMessage());
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
     }
 
     @Test
     void testNullResultInputs() {
-        assertThrows(NullPointerException.class, () -> new LengthExtensionResult(null, DIGEST));
+        byte[] digest = HexFormat.of().parseHex(DIGEST);
 
         assertThrows(
-                NullPointerException.class, () -> new LengthExtensionResult(new byte[0], null));
+                NullPointerException.class,
+                () -> LengthExtensionResult.fromDigestBytes(null, digest));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> LengthExtensionResult.fromDigestBytes(bytes(), null));
+    }
+
+    @Test
+    void testRequestBinaryDigestPreservation() {
+        byte[] digest = bytes(0x00, 0xff, 0x80, 0xab);
+
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), digest, 0, bytes());
+
+        assertArrayEquals(digest, request.originalDigestBytes());
+    }
+
+    @Test
+    void testResultBinaryDigestPreservation() {
+        byte[] digest = bytes(0x00, 0xff, 0x80, 0xab);
+
+        LengthExtensionResult result = LengthExtensionResult.fromDigestBytes(bytes(), digest);
+
+        assertArrayEquals(digest, result.extendedDigestBytes());
+    }
+
+    @Test
+    void testEmptyComponents() {
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), bytes(), 0, bytes());
+
+        LengthExtensionResult result = LengthExtensionResult.fromDigestBytes(bytes(), bytes());
+
+        assertArrayEquals(bytes(), request.originalMessage());
+        assertArrayEquals(bytes(), request.originalDigestBytes());
+        assertEquals(0L, request.secretLength());
+        assertArrayEquals(bytes(), request.appendData());
+
+        assertArrayEquals(bytes(), result.extendedMessage());
+        assertArrayEquals(bytes(), result.extendedDigestBytes());
     }
 }

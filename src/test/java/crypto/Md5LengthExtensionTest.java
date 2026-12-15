@@ -163,9 +163,9 @@ class Md5LengthExtensionTest {
         MessageDigest md5 = MessageDigest.getInstance("MD5");
 
         // Calculate the original digest and reconstruct its state.
-        String originalDigest = HexFormat.of().formatHex(md5.digest(original));
+        byte[] originalDigest = md5.digest(original);
 
-        Md5State originalState = Md5State.fromDigest(originalDigest);
+        Md5State originalState = Md5State.fromDigestBytes(originalDigest);
 
         // Determine the number of bytes previously processed.
         byte[] gluePadding = Md5Padding.generate(original.length);
@@ -176,13 +176,13 @@ class Md5LengthExtensionTest {
         md5.update(original);
         md5.update(gluePadding);
 
-        String expected = HexFormat.of().formatHex(md5.digest(appendData));
+        byte[] expected = md5.digest(appendData);
 
         // Calculate the digest using our continuation implementation.
         Md5State actual =
                 Md5LengthExtension.continueHash(originalState, processedLength, appendData);
 
-        assertEquals(expected, actual.toDigest());
+        assertArrayEquals(expected, actual.toDigestBytes());
     }
 
     @Test
@@ -190,11 +190,11 @@ class Md5LengthExtensionTest {
 
         byte[] data = bytes(0x00, 0x80, 0xff, 0xab);
 
-        String expected = HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(data));
+        byte[] expected = MessageDigest.getInstance("MD5").digest(data);
 
         Md5State actual = Md5LengthExtension.continueHash(Md5State.initial(), 0, data);
 
-        assertEquals(expected, actual.toDigest());
+        assertArrayEquals(expected, actual.toDigestBytes());
     }
 
     @Test
@@ -249,7 +249,7 @@ class Md5LengthExtensionTest {
         // Calculate the original reference digest.
         md5.update(secret);
 
-        String originalDigest = HexFormat.of().formatHex(md5.digest(originalMessage));
+        byte[] originalDigest = md5.digest(originalMessage);
 
         // Construct the expected extended message independently.
         byte[] expectedMessage =
@@ -259,17 +259,17 @@ class Md5LengthExtensionTest {
         // Calculate the reference digest of the extended message.
         md5.update(secret);
 
-        String expectedDigest = HexFormat.of().formatHex(md5.digest(expectedMessage));
+        byte[] expectedDigest = md5.digest(expectedMessage);
 
         // Execute the complete operation through the public interface.
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
+                LengthExtensionRequest.fromDigestBytes(
                         originalMessage, originalDigest, secret.length, appendData);
 
         LengthExtensionResult result = Md5LengthExtension.extend(request);
 
         assertArrayEquals(expectedMessage, result.extendedMessage());
-        assertEquals(expectedDigest, result.extendedDigest());
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
     }
 
     @Test
@@ -279,23 +279,25 @@ class Md5LengthExtensionTest {
 
     @Test
     void testInvalidOriginalDigest() {
-        LengthExtensionRequest invalidLength =
-                new LengthExtensionRequest(bytes(), "1234", 16, bytes());
+        LengthExtensionRequest tooShort =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[15], 16, bytes());
 
-        LengthExtensionRequest invalidHex =
-                new LengthExtensionRequest(bytes(), "z".repeat(32), 16, bytes());
+        LengthExtensionRequest tooLong =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[17], 16, bytes());
 
-        assertThrows(
-                IllegalArgumentException.class, () -> Md5LengthExtension.extend(invalidLength));
+        assertThrows(IllegalArgumentException.class, () -> Md5LengthExtension.extend(tooShort));
 
-        assertThrows(IllegalArgumentException.class, () -> Md5LengthExtension.extend(invalidHex));
+        assertThrows(IllegalArgumentException.class, () -> Md5LengthExtension.extend(tooLong));
     }
 
     @Test
     void testOriginalLengthOverflow() {
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
-                        bytes(0x01), "900150983cd24fb0d6963f7d28e17f72", Long.MAX_VALUE, bytes());
+                LengthExtensionRequest.fromDigestBytes(
+                        bytes(0x01),
+                        HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72"),
+                        Long.MAX_VALUE,
+                        bytes());
 
         assertThrows(ArithmeticException.class, () -> Md5LengthExtension.extend(request));
     }
@@ -303,8 +305,11 @@ class Md5LengthExtensionTest {
     @Test
     void testProcessedLengthOverflow() {
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
-                        bytes(), "900150983cd24fb0d6963f7d28e17f72", Long.MAX_VALUE, bytes());
+                LengthExtensionRequest.fromDigestBytes(
+                        bytes(),
+                        HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72"),
+                        Long.MAX_VALUE,
+                        bytes());
 
         assertThrows(ArithmeticException.class, () -> Md5LengthExtension.extend(request));
     }
@@ -345,7 +350,7 @@ class Md5LengthExtensionTest {
         // Calculate the original reference digest.
         md5.update(secret);
 
-        String originalDigest = HexFormat.of().formatHex(md5.digest(originalMessage));
+        byte[] originalDigest = md5.digest(originalMessage);
 
         // Construct the expected padding independently of our engine.
         byte[] expectedPadding =
@@ -364,16 +369,16 @@ class Md5LengthExtensionTest {
         // Calculate the expected digest using Java's MD5 implementation.
         md5.update(secret);
 
-        String expectedDigest = HexFormat.of().formatHex(md5.digest(expectedMessage));
+        byte[] expectedDigest = md5.digest(expectedMessage);
 
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
+                LengthExtensionRequest.fromDigestBytes(
                         originalMessage, originalDigest, secretLength, appendData);
 
         LengthExtensionResult result = Md5LengthExtension.extend(request);
 
         assertArrayEquals(expectedMessage, result.extendedMessage());
-        assertEquals(expectedDigest, result.extendedDigest());
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
     }
 
     @Test
@@ -383,18 +388,21 @@ class Md5LengthExtensionTest {
         byte[] originalMessage = bytes(0x00, 0xff, 0x80, 0x61, 0x62);
         byte[] appendData = bytes(0xfe, 0x00, 0x42);
 
-        String originalDigest = "912679331fa3047d4ddd866c03e3056f";
+        byte[] originalDigest = HexFormat.of().parseHex("912679331fa3047d4ddd866c03e3056f");
 
         LengthExtensionResult correctResult =
                 Md5LengthExtension.extend(
-                        new LengthExtensionRequest(originalMessage, originalDigest, 4, appendData));
+                        LengthExtensionRequest.fromDigestBytes(
+                                originalMessage, originalDigest, 4, appendData));
 
         LengthExtensionResult incorrectResult =
                 Md5LengthExtension.extend(
-                        new LengthExtensionRequest(originalMessage, originalDigest, 5, appendData));
+                        LengthExtensionRequest.fromDigestBytes(
+                                originalMessage, originalDigest, 5, appendData));
 
         // Both assumptions produce the same processed block count.
-        assertEquals(correctResult.extendedDigest(), incorrectResult.extendedDigest());
+        assertArrayEquals(
+                correctResult.extendedDigestBytes(), incorrectResult.extendedDigestBytes());
 
         // The reconstructed messages differ in length.
         assertNotEquals(
@@ -405,9 +413,25 @@ class Md5LengthExtensionTest {
 
         md5.update(secret);
 
-        String actualDigest =
-                HexFormat.of().formatHex(md5.digest(incorrectResult.extendedMessage()));
+        byte[] actualDigest = md5.digest(incorrectResult.extendedMessage());
 
-        assertNotEquals(incorrectResult.extendedDigest(), actualDigest);
+        assertFalse(Arrays.equals(incorrectResult.extendedDigestBytes(), actualDigest));
+    }
+
+    @Test
+    void testBinaryDigestInterface() {
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        bytes(0x00, 0xff, 0x80, 0x61, 0x62),
+                        HexFormat.of().parseHex("912679331fa3047d4ddd866c03e3056f"),
+                        4,
+                        bytes(0xfe, 0x00, 0x42));
+
+        LengthExtensionResult result = Md5LengthExtension.extend(request);
+
+        byte[] expectedDigest = HexFormat.of().parseHex("50e5297800ba819586a8998b88fc344c");
+
+        // Validate the new binary interface.
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
     }
 }

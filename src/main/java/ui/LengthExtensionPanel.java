@@ -321,7 +321,8 @@ public final class LengthExtensionPanel extends JPanel {
     private LengthExtensionRequest buildRequest() {
         long secretLength = Long.parseLong(secretLengthField.getText().strip());
 
-        String originalDigest = originalDigestField.getText().strip();
+        byte[] originalDigest =
+                BinaryCodec.decode(DataEncoding.HEX, originalDigestField.getText().strip());
 
         DataEncoding originalEncoding = (DataEncoding) originalEncodingSelector.getSelectedItem();
 
@@ -332,7 +333,7 @@ public final class LengthExtensionPanel extends JPanel {
 
         byte[] appendData = BinaryCodec.decode(appendEncoding, appendDataArea.getText());
 
-        return new LengthExtensionRequest(
+        return LengthExtensionRequest.fromDigestBytes(
                 originalMessage, originalDigest, secretLength, appendData);
     }
 
@@ -386,7 +387,8 @@ public final class LengthExtensionPanel extends JPanel {
 
         String encodedMessage = BinaryCodec.encode(outputEncoding, result.extendedMessage());
 
-        extendedDigestField.setText(result.extendedDigest());
+        extendedDigestField.setText(
+                BinaryCodec.encode(DataEncoding.HEX, result.extendedDigestBytes()));
         extendedMessageArea.setText(encodedMessage);
         extendedMessageArea.setCaretPosition(0);
     }

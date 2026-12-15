@@ -31,10 +31,9 @@ public final class Md5LengthExtension {
      * secret.
      *
      * @param request the parameters required to perform the length extension
-     * @return the extended message and its calculated hexadecimal digest
+     * @return the extended message and its calculated digest as raw bytes
      * @throws NullPointerException if the request is null
-     * @throws IllegalArgumentException if the original digest is not a valid 32-character
-     *     hexadecimal MD5 digest
+     * @throws IllegalArgumentException if the original digest is not exactly 16 bytes
      * @throws ArithmeticException if a message length or array size calculation overflows
      */
     public static LengthExtensionResult extend(LengthExtensionRequest request) {
@@ -46,7 +45,7 @@ public final class Md5LengthExtension {
         long secretLength = request.secretLength();
 
         // Reconstruct the original MD5 chaining state.
-        Md5State originalState = Md5State.fromDigest(request.originalDigest());
+        Md5State originalState = Md5State.fromDigestBytes(request.originalDigestBytes());
 
         // Reconstruct the original glue padding.
         byte[] gluePadding = gluePadding(secretLength, originalMessage.length);
@@ -62,7 +61,8 @@ public final class Md5LengthExtension {
         // Resume hashing from the original chaining state.
         Md5State extendedState = continueHash(originalState, processedLength, appendData);
 
-        return new LengthExtensionResult(extendedMessage, extendedState.toDigest());
+        return LengthExtensionResult.fromDigestBytes(
+                extendedMessage, extendedState.toDigestBytes());
     }
 
     /**

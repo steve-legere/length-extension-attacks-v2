@@ -91,7 +91,8 @@ class EncodingInteroperabilityTest {
         byte[] appendData = BinaryCodec.decode(appendEncoding, appendText);
 
         LengthExtensionRequest request =
-                new LengthExtensionRequest(originalMessage, ORIGINAL_DIGEST, 4, appendData);
+                LengthExtensionRequest.fromDigestBytes(
+                        originalMessage, HexFormat.of().parseHex(ORIGINAL_DIGEST), 4, appendData);
 
         LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
 
@@ -103,7 +104,7 @@ class EncodingInteroperabilityTest {
         assertArrayEquals(HexFormat.of().parseHex(EXTENDED_HEX), extendedMessage);
 
         // Validate the cryptographic result.
-        assertEquals(EXTENDED_DIGEST, result.extendedDigest());
+        assertArrayEquals(HexFormat.of().parseHex(EXTENDED_DIGEST), result.extendedDigestBytes());
 
         // Validate the exact textual output.
         assertEquals(expectedOutput, encodedOutput);
@@ -120,14 +121,19 @@ class EncodingInteroperabilityTest {
         byte[] appendData = BinaryCodec.decode(DataEncoding.URL_PERCENT, "%00%FF");
 
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
-                        originalMessage, "cb2f3604935d43240d03c2c4ca2628a1", 4, appendData);
+                LengthExtensionRequest.fromDigestBytes(
+                        originalMessage,
+                        HexFormat.of().parseHex("cb2f3604935d43240d03c2c4ca2628a1"),
+                        4,
+                        appendData);
 
         LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
 
         String expectedOutput = "A%C3%A9%80" + "%00".repeat(48) + "8" + "%00".repeat(7) + "%00%FF";
 
-        assertEquals("1453e9578ba728b9d8fe740d36c98cc2", result.extendedDigest());
+        assertArrayEquals(
+                HexFormat.of().parseHex("1453e9578ba728b9d8fe740d36c98cc2"),
+                result.extendedDigestBytes());
 
         assertEquals(
                 expectedOutput,
@@ -138,9 +144,9 @@ class EncodingInteroperabilityTest {
     void testInvalidUtf8Output() {
 
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
+                LengthExtensionRequest.fromDigestBytes(
                         BinaryCodec.decode(DataEncoding.HEX, "00ff806162"),
-                        ORIGINAL_DIGEST,
+                        HexFormat.of().parseHex(ORIGINAL_DIGEST),
                         4,
                         BinaryCodec.decode(DataEncoding.HEX, "fe0042"));
 
@@ -156,13 +162,17 @@ class EncodingInteroperabilityTest {
             value = DataEncoding.class,
             names = {"HEX", "BASE64", "URL_PERCENT"})
     void testUtf8Baseline(DataEncoding outputEncoding) {
+
         byte[] originalMessage = BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest");
 
         byte[] appendData = BinaryCodec.decode(DataEncoding.UTF8, "0123456789");
 
         LengthExtensionRequest request =
-                new LengthExtensionRequest(
-                        originalMessage, "1a97fb6b822bd7dde9fed7e62e0d3869", 6, appendData);
+                LengthExtensionRequest.fromDigestBytes(
+                        originalMessage,
+                        HexFormat.of().parseHex("1a97fb6b822bd7dde9fed7e62e0d3869"),
+                        6,
+                        appendData);
 
         LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
 
@@ -192,7 +202,9 @@ class EncodingInteroperabilityTest {
 
         assertEquals(68, result.extendedMessage().length);
 
-        assertEquals("b8b0d4f80f80f56cb001196674c1d3d2", result.extendedDigest());
+        assertArrayEquals(
+                HexFormat.of().parseHex("b8b0d4f80f80f56cb001196674c1d3d2"),
+                result.extendedDigestBytes());
 
         assertEquals(expectedOutput, BinaryCodec.encode(outputEncoding, result.extendedMessage()));
 

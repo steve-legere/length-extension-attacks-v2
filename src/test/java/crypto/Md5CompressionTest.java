@@ -1,7 +1,6 @@
 package crypto;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,7 +19,7 @@ class Md5CompressionTest {
     private static final int Y = 0xabcdef01;
     private static final int Z = 0x0f0f0f0f;
 
-    private static String computeDigest(byte[] message) {
+    private static byte[] computeDigest(byte[] message) {
         byte[] padding = Md5Padding.generate(message.length);
 
         byte[] paddedMessage = Arrays.copyOf(message, message.length + padding.length);
@@ -35,7 +34,7 @@ class Md5CompressionTest {
             state = Md5Compression.compress(state, block);
         }
 
-        return state.toDigest();
+        return state.toDigestBytes();
     }
 
     @Test
@@ -81,7 +80,9 @@ class Md5CompressionTest {
 
         Md5State result = Md5Compression.compress(Md5State.initial(), block);
 
-        assertEquals("900150983cd24fb0d6963f7d28e17f72", result.toDigest());
+        assertArrayEquals(
+                HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72"),
+                result.toDigestBytes());
     }
 
     @Test
@@ -113,9 +114,10 @@ class Md5CompressionTest {
                 + "57edf4a22be3c955ac49da2e2107b67a"
     })
     void testRfc1321Vectors(String message, String expectedDigest) {
-        byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
+        byte[] messageBytes = message.getBytes(StandardCharsets.UTF_8);
+        byte[] expected = HexFormat.of().parseHex(expectedDigest);
 
-        assertEquals(expectedDigest, computeDigest(bytes));
+        assertArrayEquals(expected, computeDigest(messageBytes));
     }
 
     // Independent MD5 reference
@@ -130,11 +132,11 @@ class Md5CompressionTest {
         // Compute the reference digest using Java
         MessageDigest md5 = MessageDigest.getInstance("MD5");
 
-        String expected = HexFormat.of().formatHex(md5.digest(message));
+        byte[] expected = md5.digest(message);
 
         // Compute the digest using our implementation
-        String actual = computeDigest(message);
+        byte[] actual = computeDigest(message);
 
-        assertEquals(expected, actual);
+        assertArrayEquals(expected, actual);
     }
 }

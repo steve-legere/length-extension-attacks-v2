@@ -2,7 +2,7 @@ package crypto;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.HexFormat;
+import java.util.Objects;
 
 /**
  * Represents the immutable 128-bit internal chaining state of MD5.
@@ -31,47 +31,46 @@ public record Md5State(int a, int b, int c, int d) {
     }
 
     /**
-     * Reconstructs the internal MD5 chaining state from a hexadecimal digest.
+     * Reconstructs an MD5 chaining state from a binary digest.
      *
-     * <p>Each consecutive group of four digest bytes is interpreted as a little-endian 32-bit state
-     * word.
+     * <p>The digest consists of four consecutive 32-bit words serialized in little-endian byte
+     * order, as defined in RFC 1321.
      *
-     * @param digest a 32-character hexadecimal MD5 digest
-     * @return the reconstructed MD5 state
-     * @throws IllegalArgumentException if the digest has an invalid length or contains
-     *     non-hexadecimal characters
+     * <p>The supplied digest is not modified or retained.
+     *
+     * @param digest the 16-byte MD5 digest
+     * @return the reconstructed MD5 chaining state
      * @throws NullPointerException if the digest is null
+     * @throws IllegalArgumentException if the digest is not exactly 16 bytes long
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc1321">RFC 1321</a>
      */
-    public static Md5State fromDigest(String digest) {
+    public static Md5State fromDigestBytes(byte[] digest) {
+        Objects.requireNonNull(digest, "Digest cannot be null");
 
-        if (digest.length() != 32) {
-            throw new IllegalArgumentException("MD5 digest must contain 32 hexadecimal characters");
+        if (digest.length != 16) {
+            throw new IllegalArgumentException("MD5 digest must contain exactly 16 bytes");
         }
 
-        byte[] bytes = HexFormat.of().parseHex(digest);
-
-        ByteBuffer buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer buffer = ByteBuffer.wrap(digest).order(ByteOrder.LITTLE_ENDIAN);
 
         return new Md5State(buffer.getInt(), buffer.getInt(), buffer.getInt(), buffer.getInt());
     }
 
     /**
-     * Serializes the current MD5 state into its hexadecimal representation.
+     * Serializes this MD5 chaining state into a binary digest.
      *
-     * <p>Each state word is encoded in little-endian byte order, producing a 16-byte value
-     * represented by 32 hexadecimal characters.
+     * <p>The four state words are serialized in little-endian byte order, as defined in RFC 1321.
      *
-     * @return the lowercase hexadecimal representation of the current state
+     * @return a newly allocated 16-byte MD5 digest
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc1321">RFC 1321</a>
      */
-    public String toDigest() {
-
-        ByteBuffer buffer = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN);
-
-        buffer.putInt(a);
-        buffer.putInt(b);
-        buffer.putInt(c);
-        buffer.putInt(d);
-
-        return HexFormat.of().formatHex(buffer.array());
+    public byte[] toDigestBytes() {
+        return ByteBuffer.allocate(16)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(a)
+                .putInt(b)
+                .putInt(c)
+                .putInt(d)
+                .array();
     }
 }
