@@ -12,6 +12,7 @@ import model.LengthExtensionResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class EncodingInteroperabilityTest {
@@ -148,5 +149,54 @@ class EncodingInteroperabilityTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> BinaryCodec.encode(DataEncoding.UTF8, result.extendedMessage()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = DataEncoding.class,
+            names = {"HEX", "BASE64", "URL_PERCENT"})
+    void testUtf8Baseline(DataEncoding outputEncoding) {
+        byte[] originalMessage = BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest");
+
+        byte[] appendData = BinaryCodec.decode(DataEncoding.UTF8, "0123456789");
+
+        LengthExtensionRequest request =
+                new LengthExtensionRequest(
+                        originalMessage, "1a97fb6b822bd7dde9fed7e62e0d3869", 6, appendData);
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+        String expectedOutput =
+                switch (outputEncoding) {
+                    case HEX ->
+                            "546869734973415465737480"
+                                    + "00".repeat(38)
+                                    + "8800000000000000"
+                                    + "30313233343536373839";
+
+                    case BASE64 ->
+                            "VGhpc0lzQVRlc3SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                                    + "AAAAAAAAAAAAAAAAAAACIAAAAAAAAADAxMjM0NTY3ODk=";
+
+                    case URL_PERCENT ->
+                            "ThisIsATest%80"
+                                    + "%00".repeat(38)
+                                    + "%88"
+                                    + "%00".repeat(7)
+                                    + "0123456789";
+
+                    case UTF8 ->
+                            throw new IllegalArgumentException(
+                                    "UTF-8 cannot represent this test vector");
+                };
+
+        assertEquals(68, result.extendedMessage().length);
+
+        assertEquals("b8b0d4f80f80f56cb001196674c1d3d2", result.extendedDigest());
+
+        assertEquals(expectedOutput, BinaryCodec.encode(outputEncoding, result.extendedMessage()));
+
+        assertArrayEquals(
+                result.extendedMessage(), BinaryCodec.decode(outputEncoding, expectedOutput));
     }
 }
