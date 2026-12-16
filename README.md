@@ -6,26 +6,29 @@ Length Extension Attacks V2 is a Java rewrite of the original [Length Extension 
 
 ## Current functionality
 
-- MD5 length extension with a user-supplied secret-length assumption.
-- Independent UTF-8, hexadecimal, Base64 and URL percent-encoded message inputs.
-- Hexadecimal digest input and output, with live format validation and supported algorithm suggestions.
-- Binary-safe extended message output in hexadecimal, Base64 or URL percent encoding.
-- Cached results, dynamic output re-encoding and clipboard controls.
+- Manual MD5 length extension with a user-supplied secret-length assumption.
+- Independent message and append-data inputs in UTF-8, hexadecimal, Base64, Base64URL or RFC 3986 URL percent encoding.
+- Binary-safe extended message output in hexadecimal, Base64, Base64URL or URL percent encoding.
+- Hexadecimal digest input and output, with live validation and algorithm suggestions.
+- Cached results, dynamic message output re-encoding and clipboard controls.
 - Dedicated Burp Suite tab using the Montoya API.
+
+The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. A standalone automatic digest encoding detector is implemented and unit-tested. Digest encoding selection, automatic detection and configurable padding are not yet exposed in the GUI.
 
 ## Development roadmap
 
 ### Core functionality
 
-- [x] Algorithm-independent application service and MD5 engine
-- [x] Single secret-length assumption and extended message generation
-- [x] Binary-safe message encoding and decoding
-- [x] Live digest validation and algorithm suggestions
-- [x] Migrate internal digest representations from hexadecimal strings to raw bytes
-- [x] Support Base64URL and padded/unpadded Base64
-- [ ] Single-layer digest encoding detection with manual override
-- [ ] Suggest algorithms using decoded digest length; remove automatic algorithm selection
-- [ ] Independent digest encoding controls, including matching the original representation
+- [x] Algorithm-independent application service and binary request/result models
+- [x] MD5 engine, single secret-length assumption and extended message generation
+- [x] Binary-safe message encoding and decoding, including Base64URL
+- [x] Configurable Base64 and Base64URL output padding at the codec level
+- [x] Live hexadecimal digest validation and algorithm suggestions
+- [x] Single-layer digest encoding detection engine
+- [ ] Digest validation and algorithm suggestions based on decoded byte length; remove automatic algorithm selection
+- [ ] Automatic digest encoding detection in the GUI with manual override
+- [ ] Independent digest input and output encoding controls
+- [ ] Match original digest representation, including hexadecimal capitalization and Base64 padding
 - [ ] Secret-length range and batch generation
 
 ### Hash algorithm support
@@ -41,23 +44,25 @@ Length Extension Attacks V2 is a Java rewrite of the original [Length Extension 
 
 ### Burp Suite integration
 
-- [x] Java-based architecture using the Montoya API
-- [x] Dedicated length extension interface
-- [x] Clipboard controls and dynamic output encoding
-- [ ] Complete migration of legacy functionality
+- [x] Java extension using the Montoya API with a dedicated length extension tab
+- [x] Independent message encoding selectors, dynamic output re-encoding and clipboard controls
+- [ ] Digest encoding selectors, automatic detection and output representation controls
+- [ ] Native Intruder integration with correlated message and digest payloads
 - [ ] HTTP request context-menu integration and parameter extraction
-- [ ] Native Intruder integration with correlated message and digest outputs
-- [ ] Reduce manual copying and pasting between Burp tools
+- [ ] Complete migration of legacy functionality and reduce manual copying between Burp tools
 
 ### Testing and release
 
-- [x] Automated testing framework
-- [x] MD5 validation against independent reference implementations
-- [x] Initial manual validation in Burp Suite
-- [x] Complete MD5 baseline integration testing
-- [x] Regression testing for binary digest migration and encoding interoperability
-- [ ] Validate all additional algorithms against independent implementations
-- [ ] Complete integration and regression testing
+- [x] Automated JUnit testing framework and Gradle build
+- [x] MD5 validation against independent reference implementations and RFC 1321 vectors
+- [x] Manual MD5 and message encoding integration testing in Burp Suite
+- [x] Binary digest migration regression tests and defensive copying validation
+- [x] Codec and end-to-end message encoding interoperability tests, including Base64URL and unpadded inputs
+- [x] Unit tests for automatic digest encoding detection and precedence
+- [ ] Detection and decoding interoperability tests, including ambiguous and malformed inputs
+- [ ] Digest encoding and algorithm candidate regression tests
+- [ ] Validate additional hash algorithms against independent reference implementations
+- [ ] Complete Burp integration testing, optimization and final regression testing
 - [ ] Publish usage and installation documentation
 - [ ] Initial stable release and BApp Store submission
 
@@ -68,7 +73,7 @@ Length Extension Attacks V2 is a Java rewrite of the original [Length Extension 
 
 ## Scope
 
-The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding detection will prefer hexadecimal for any non-empty ASCII hex-only input, regardless of letter case, and will be limited to a single decoding layer; nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length extension.
+The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding detection uses deterministic precedence: inputs containing a valid percent escape, non-empty ASCII hex-only inputs (regardless of case), inputs containing `-` or `_`, then standard Base64. Detection is heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length extension.
 
 ## Technology stack
 
@@ -76,6 +81,7 @@ The extension targets conventional length extension against vulnerable hash cons
 - Burp Suite Montoya API
 - Gradle
 - JUnit 5
+- Spotless
 
 ## Development build
 
