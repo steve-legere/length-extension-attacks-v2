@@ -313,15 +313,61 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
+     * Validates the current original digest using the configured digest encoding.
+     *
+     * @param algorithm the selected hashing algorithm
+     * @return the digest validation result
+     */
+    private DigestInputValidator.Result validateOriginalDigest(HashAlgorithm algorithm) {
+
+        return DigestInputValidator.validateExplicit(
+                algorithm, DataEncoding.HEX, originalDigestField.getText());
+    }
+
+    /**
+     * Produces user-facing feedback describing a digest validation result.
+     *
+     * @param algorithm the selected hashing algorithm
+     * @param validation the digest validation result
+     * @return the corresponding validation feedback
+     */
+    private static String getDigestValidationFeedback(
+            HashAlgorithm algorithm, DigestInputValidator.Result validation) {
+
+        return switch (validation.status()) {
+            case EMPTY -> "Enter a hexadecimal digest.";
+
+            case INVALID_REPRESENTATION ->
+                    validation.decodingError().orElse("Invalid digest representation.");
+
+            case UNRECOGNIZED_ENCODING -> "Unable to identify digest encoding.";
+
+            case INCORRECT_LENGTH ->
+                    "Expected a " + algorithm.digestLengthBytes() + "-byte digest.";
+
+            case VALID ->
+                    "Valid %s digest (%d bits).".formatted(algorithm, algorithm.digestLengthBits());
+        };
+    }
+
+    /**
      * Constructs a length extension request from the current input components.
+     *
+     * <p>The original digest is decoded and validated against the selected algorithm before request
+     * construction.
      *
      * <p>Message inputs are decoded using their independently selected encodings. Message contents
      * are not trimmed or normalized.
      *
+     * @param algorithm the selected hashing algorithm
      * @return the request constructed from the current user inputs
-     * @throws IllegalArgumentException if an input cannot be parsed or decoded
+     * @throws IllegalArgumentException if an input cannot be parsed, decoded or validated
      */
-    private LengthExtensionRequest buildRequest() {
+    private LengthExtensionRequest buildRequest(HashAlgorithm algorithm) {
+        if (algorithm == null) {
+            throw new IllegalArgumentException("Select a hashing algorithm.");
+        }
+
         long secretLength;
 
         try {
@@ -330,8 +376,13 @@ public final class LengthExtensionPanel extends JPanel {
             throw new IllegalArgumentException("Secret length must be a valid integer.", exception);
         }
 
-        byte[] originalDigest =
-                BinaryCodec.decode(DataEncoding.HEX, originalDigestField.getText().strip());
+        DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
+
+        if (validation.status() != DigestInputValidator.Status.VALID) {
+            throw new IllegalArgumentException(getDigestValidationFeedback(algorithm, validation));
+        }
+
+        byte[] originalDigest = validation.digestBytes();
 
         DataEncoding originalEncoding = (DataEncoding) originalEncodingSelector.getSelectedItem();
 
@@ -360,7 +411,7 @@ public final class LengthExtensionPanel extends JPanel {
         try {
             HashAlgorithm algorithm = (HashAlgorithm) algorithmSelector.getSelectedItem();
 
-            LengthExtensionRequest request = buildRequest();
+            LengthExtensionRequest request = buildRequest(algorithm);
 
             LengthExtensionResult result = service.extend(algorithm, request);
 
@@ -499,33 +550,11 @@ public final class LengthExtensionPanel extends JPanel {
             return;
         }
 
-        String digest = originalDigestField.getText().strip();
+        DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
 
-        DigestInputValidator.Result validation =
-                DigestInputValidator.validateExplicit(algorithm, DataEncoding.HEX, digest);
+        digestValidationLabel.setText(getDigestValidationFeedback(algorithm, validation));
 
-        DigestInputValidator.Status status = validation.status();
-
-        String feedback =
-                switch (status) {
-                    case EMPTY -> "Enter a hexadecimal digest.";
-
-                    case INVALID_REPRESENTATION ->
-                            validation.decodingError().orElse("Invalid digest representation.");
-
-                    case UNRECOGNIZED_ENCODING -> "Unable to identify digest encoding.";
-
-                    case INCORRECT_LENGTH ->
-                            "Expected a " + algorithm.digestLengthBytes() + "-byte digest.";
-
-                    case VALID ->
-                            "Valid %s digest (%d bits)."
-                                    .formatted(algorithm, algorithm.digestLengthBits());
-                };
-
-        digestValidationLabel.setText(feedback);
-
-        generateButton.setEnabled(status == DigestInputValidator.Status.VALID);
+        generateButton.setEnabled(validation.status() == DigestInputValidator.Status.VALID);
     }
 
     /**
@@ -588,9 +617,7 @@ public final class LengthExtensionPanel extends JPanel {
             return;
         }
 
-        DigestInputValidator.Result validation =
-                DigestInputValidator.validateExplicit(
-                        algorithm, DataEncoding.HEX, originalDigestField.getText());
+        DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
 
         DigestInputValidator.Status status = validation.status();
 

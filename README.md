@@ -26,9 +26,8 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Live hexadecimal digest validation and algorithm suggestions
 - [x] Single-layer digest encoding detection with deterministic precedence
   and explicit handling of unrecognized representations
-- [x] Digest validation and algorithm suggestions based on decoded byte length
+- [x] Consistent binary digest validation, algorithm suggestions and error feedback
 - [x] Integrated automatic and explicit digest validation (backend)
-- [ ] Unified digest validation during request construction
 - [ ] Automatic digest encoding detection in the GUI with manual override
 - [ ] Independent digest input and output encoding controls
 - [ ] Match original digest representation, including hexadecimal capitalization and Base64 padding
