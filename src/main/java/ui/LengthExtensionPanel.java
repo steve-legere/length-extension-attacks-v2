@@ -36,9 +36,6 @@ public final class LengthExtensionPanel extends JPanel {
     private final JLabel digestValidationLabel = new JLabel();
     private final JLabel algorithmSuggestionLabel = new JLabel(" ");
 
-    private final JCheckBox autoSelectAlgorithmCheckBox =
-            new JCheckBox("Auto-select matching algorithm", true);
-
     // Message input components
     private final JTextArea originalMessageArea = new JTextArea(4, 50);
     private final JTextArea appendDataArea = new JTextArea(4, 50);
@@ -85,7 +82,6 @@ public final class LengthExtensionPanel extends JPanel {
         initializeLayout();
         registerEventHandlers();
 
-        refreshAlgorithmSuggestion();
         refreshDigestValidation();
     }
 
@@ -114,9 +110,8 @@ public final class LengthExtensionPanel extends JPanel {
         copyMessageButton.setToolTipText(
                 "Copy the extended message using the selected output encoding");
 
-        autoSelectAlgorithmCheckBox.setToolTipText(
-                "Automatically select an algorithm when exactly one supported "
-                        + "algorithm matches the digest length");
+        algorithmSelector.setToolTipText(
+                "Select the hashing algorithm used to produce the original digest");
     }
 
     /** Constructs the panel layout and positions its input and output components. */
@@ -143,18 +138,12 @@ public final class LengthExtensionPanel extends JPanel {
 
         form.add(digestValidationLabel, validationConstraints);
 
-        JPanel suggestionPanel = new JPanel(new BorderLayout(0, 4));
-
-        suggestionPanel.add(algorithmSuggestionLabel, BorderLayout.NORTH);
-
-        suggestionPanel.add(autoSelectAlgorithmCheckBox, BorderLayout.SOUTH);
-
         GridBagConstraints suggestionConstraints =
                 (GridBagConstraints) validationConstraints.clone();
 
         suggestionConstraints.gridy = row++;
 
-        form.add(suggestionPanel, suggestionConstraints);
+        form.add(algorithmSuggestionLabel, suggestionConstraints);
 
         addFullWidth(
                 form,
@@ -534,18 +523,20 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
-     * Validates the current original digest against the selected algorithm and updates the
-     * corresponding user interface feedback.
+     * Validates the current original digest against the selected algorithm and updates digest
+     * validation feedback and algorithm suggestions.
      *
-     * <p>The Generate button is enabled only when the digest is syntactically valid for the
-     * selected algorithm.
+     * <p>Both feedback components use the same validation result. Algorithm suggestions do not
+     * modify the selected algorithm.
+     *
+     * <p>The Generate button is enabled only when the digest is valid for the selected algorithm.
      */
     private void refreshDigestValidation() {
         HashAlgorithm algorithm = (HashAlgorithm) algorithmSelector.getSelectedItem();
 
-        // Not possible under current implementation (handled upstream in execution)
         if (algorithm == null) {
             digestValidationLabel.setText("Select a hashing algorithm.");
+            algorithmSuggestionLabel.setText(" ");
             generateButton.setEnabled(false);
             return;
         }
@@ -554,15 +545,14 @@ public final class LengthExtensionPanel extends JPanel {
 
         digestValidationLabel.setText(getDigestValidationFeedback(algorithm, validation));
 
+        refreshAlgorithmSuggestion(validation);
+
         generateButton.setEnabled(validation.status() == DigestInputValidator.Status.VALID);
     }
 
     /**
-     * Registers listeners that refresh digest validation and algorithm suggestions in response to
-     * relevant user interactions.
-     *
-     * <p>Automatic algorithm selection occurs only when the digest changes or automatic selection
-     * is enabled. Manual algorithm selection only refreshes digest validation.
+     * Registers listeners that refresh digest validation and algorithm suggestions when the digest
+     * or selected algorithm changes.
      */
     private void registerDigestValidation() {
         originalDigestField
@@ -572,52 +562,34 @@ public final class LengthExtensionPanel extends JPanel {
 
                             @Override
                             public void insertUpdate(DocumentEvent event) {
-                                refreshAlgorithmSuggestion();
                                 refreshDigestValidation();
                             }
 
                             @Override
                             public void removeUpdate(DocumentEvent event) {
-                                refreshAlgorithmSuggestion();
                                 refreshDigestValidation();
                             }
 
                             @Override
                             public void changedUpdate(DocumentEvent event) {
-                                refreshAlgorithmSuggestion();
                                 refreshDigestValidation();
                             }
                         });
 
         algorithmSelector.addActionListener(event -> refreshDigestValidation());
-
-        autoSelectAlgorithmCheckBox.addActionListener(
-                event -> {
-                    refreshAlgorithmSuggestion();
-                    refreshDigestValidation();
-                });
     }
 
     /**
-     * Identifies supported algorithms matching the decoded digest length and updates the
-     * corresponding suggestion feedback.
+     * Displays supported algorithms matching the decoded digest length.
      *
      * <p>Suggestions are displayed only when the digest has been successfully decoded.
      *
-     * <p>If automatic selection is enabled and exactly one supported algorithm matches, that
-     * algorithm is selected.
+     * <p>Matching digest lengths do not establish which algorithm originally produced the digest.
+     * The selected algorithm is never modified by this method.
      *
-     * <p>Ambiguous or unsupported digest lengths do not modify the current algorithm selection.
+     * @param validation the current digest validation result
      */
-    private void refreshAlgorithmSuggestion() {
-        HashAlgorithm algorithm = (HashAlgorithm) algorithmSelector.getSelectedItem();
-
-        if (algorithm == null) {
-            algorithmSuggestionLabel.setText(" ");
-            return;
-        }
-
-        DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
+    private void refreshAlgorithmSuggestion(DigestInputValidator.Result validation) {
 
         DigestInputValidator.Status status = validation.status();
 
@@ -638,15 +610,8 @@ public final class LengthExtensionPanel extends JPanel {
         }
 
         if (candidates.size() == 1) {
-            HashAlgorithm candidate = candidates.getFirst();
-
-            algorithmSuggestionLabel.setText("Supported candidate: %s".formatted(candidate));
-
-            if (autoSelectAlgorithmCheckBox.isSelected()
-                    && algorithmSelector.getSelectedItem() != candidate) {
-
-                algorithmSelector.setSelectedItem(candidate);
-            }
+            algorithmSuggestionLabel.setText(
+                    "Supported candidate: %s".formatted(candidates.getFirst()));
 
             return;
         }
