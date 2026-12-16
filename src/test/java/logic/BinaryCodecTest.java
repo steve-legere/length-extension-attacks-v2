@@ -3,6 +3,7 @@ package logic;
 import static org.junit.jupiter.api.Assertions.*;
 import static util.Bytes.bytes;
 
+import java.util.HexFormat;
 import java.util.stream.IntStream;
 import model.DataEncoding;
 import org.junit.jupiter.api.Test;
@@ -126,5 +127,117 @@ class BinaryCodecTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> BinaryCodec.decode(DataEncoding.URL_PERCENT, input));
+    }
+
+    @Test
+    void testBase64UrlEncoding() {
+        assertEquals("-_8=", BinaryCodec.encode(DataEncoding.BASE64_URL, bytes(0xfb, 0xff)));
+    }
+
+    @Test
+    void testBase64UrlPaddedDecoding() {
+        assertArrayEquals(bytes(0xfb, 0xff), BinaryCodec.decode(DataEncoding.BASE64_URL, "-_8="));
+    }
+
+    @Test
+    void testBase64UrlUnpaddedDecoding() {
+        assertArrayEquals(bytes(0xfb, 0xff), BinaryCodec.decode(DataEncoding.BASE64_URL, "-_8"));
+    }
+
+    /*
+     * Do not need to independently verify the correctness of Java's standard library.
+     * However, this test also verifies that the application delegates to the correct decoder.
+     */
+    @Test
+    void testBase64UrlRejectsStandardAlphabet() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.decode(DataEncoding.BASE64_URL, "+/8="));
+    }
+
+    @Test
+    void testBase64UrlInvalidPadding() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.decode(DataEncoding.BASE64_URL, "-_8=="));
+    }
+
+    @Test
+    void testBase64UrlBinaryRoundTrip() {
+        byte[] original = new byte[256];
+
+        for (int i = 0; i < original.length; i++) {
+            // INTENTIONAL NARROWING: Generate all 256 possible byte values.
+            original[i] = (byte) i;
+        }
+
+        String encoded = BinaryCodec.encode(DataEncoding.BASE64_URL, original);
+
+        byte[] decoded = BinaryCodec.decode(DataEncoding.BASE64_URL, encoded);
+
+        assertArrayEquals(original, decoded);
+
+        assertFalse(encoded.contains("+"));
+        assertFalse(encoded.contains("/"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "BASE64,     fb,     +w==, +w",
+        "BASE64,     fbff,   +/8=, +/8",
+        "BASE64,     fbffff, +///, +///",
+        "BASE64_URL, fb,     -w==, -w",
+        "BASE64_URL, fbff,   -_8=, -_8",
+        "BASE64_URL, fbffff, -___, -___",
+        "BASE64,     '',     '',   ''",
+        "BASE64_URL, '',     '',   ''"
+    })
+    void testBase64Padding(
+            DataEncoding encoding,
+            String hexadecimal,
+            String expectedPadded,
+            String expectedUnpadded) {
+
+        byte[] original = HexFormat.of().parseHex(hexadecimal);
+
+        String padded = BinaryCodec.encodeBase64(encoding, original, true);
+
+        String unpadded = BinaryCodec.encodeBase64(encoding, original, false);
+
+        // Validate both textual representations.
+        assertEquals(expectedPadded, padded);
+        assertEquals(expectedUnpadded, unpadded);
+
+        // Verify that both representations recover the original bytes.
+        assertArrayEquals(original, BinaryCodec.decode(encoding, padded));
+        assertArrayEquals(original, BinaryCodec.decode(encoding, unpadded));
+
+        // Verify that the default encoding behaviour remains padded.
+        assertEquals(expectedPadded, BinaryCodec.encode(encoding, original));
+    }
+
+    @Test
+    void testBase64PaddingUnsupportedEncoding() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.encodeBase64(DataEncoding.HEX, bytes(), false));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.encodeBase64(DataEncoding.UTF8, bytes(), false));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> BinaryCodec.encodeBase64(DataEncoding.URL_PERCENT, bytes(), false));
+    }
+
+    @Test
+    void testBase64PaddingNullInputs() {
+        assertThrows(
+                NullPointerException.class, () -> BinaryCodec.encodeBase64(null, bytes(), true));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> BinaryCodec.encodeBase64(DataEncoding.BASE64, null, true));
     }
 }

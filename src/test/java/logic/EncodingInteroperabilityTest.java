@@ -184,7 +184,7 @@ class EncodingInteroperabilityTest {
                                     + "8800000000000000"
                                     + "30313233343536373839";
 
-                    case BASE64 ->
+                    case BASE64, BASE64_URL ->
                             "VGhpc0lzQVRlc3SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                                     + "AAAAAAAAAAAAAAAAAAACIAAAAAAAAADAxMjM0NTY3ODk=";
 

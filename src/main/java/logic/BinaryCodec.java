@@ -40,6 +40,7 @@ public final class BinaryCodec {
             case UTF8 -> decodeUtf8(text);
             case HEX -> HexFormat.of().parseHex(text);
             case BASE64 -> Base64.getDecoder().decode(text);
+            case BASE64_URL -> Base64.getUrlDecoder().decode(text);
             case URL_PERCENT -> decodeUrlPercent(text);
         };
     }
@@ -66,9 +67,42 @@ public final class BinaryCodec {
         return switch (encoding) {
             case UTF8 -> encodeUtf8(data);
             case HEX -> HexFormat.of().formatHex(data);
-            case BASE64 -> Base64.getEncoder().encodeToString(data);
+            case BASE64, BASE64_URL -> encodeBase64(encoding, data, true);
             case URL_PERCENT -> encodeUrlPercent(data);
         };
+    }
+
+    /**
+     * Encodes binary data using standard or URL-safe Base64 with configurable padding.
+     *
+     * <p>When padding is enabled, the encoded representation includes trailing padding characters
+     * where required. When padding is disabled, those characters are omitted.
+     *
+     * @param encoding the Base64 encoding variant
+     * @param data the binary data to encode
+     * @param includePadding whether to include padding characters when required
+     * @return the encoded Base64 representation
+     * @throws NullPointerException if the encoding or data is null
+     * @throws IllegalArgumentException if the encoding is not a Base64 variant
+     */
+    public static String encodeBase64(DataEncoding encoding, byte[] data, boolean includePadding) {
+
+        Objects.requireNonNull(encoding, "Encoding cannot be null");
+        Objects.requireNonNull(data, "Data cannot be null");
+
+        Base64.Encoder encoder =
+                switch (encoding) {
+                    case BASE64 -> Base64.getEncoder();
+                    case BASE64_URL -> Base64.getUrlEncoder();
+                    default ->
+                            throw new IllegalArgumentException("Encoding must be a Base64 variant");
+                };
+
+        if (!includePadding) {
+            encoder = encoder.withoutPadding();
+        }
+
+        return encoder.encodeToString(data);
     }
 
     /**
