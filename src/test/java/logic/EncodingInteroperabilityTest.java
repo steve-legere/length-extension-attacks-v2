@@ -30,7 +30,7 @@ class EncodingInteroperabilityTest {
      * Generates every combination of binary-safe original message, appended data, and output
      * encodings.
      *
-     * @return the 27 encoding combinations and their reference values
+     * @return encoding combinations (total # is # of encoding schemes cubed) and their reference values
      */
     private static Stream<Arguments> encodingCombinations() {
 
@@ -38,12 +38,14 @@ class EncodingInteroperabilityTest {
                 Map.of(
                         DataEncoding.HEX, "00ff806162",
                         DataEncoding.BASE64, "AP+AYWI=",
+                        DataEncoding.BASE64_URL, "AP-AYWI=",
                         DataEncoding.URL_PERCENT, "%00%FF%80ab");
 
         Map<DataEncoding, String> appendInputs =
                 Map.of(
                         DataEncoding.HEX, "fe0042",
                         DataEncoding.BASE64, "/gBC",
+                        DataEncoding.BASE64_URL, "_gBC",
                         DataEncoding.URL_PERCENT, "%FE%00B");
 
         Map<DataEncoding, String> expectedOutputs =
@@ -52,6 +54,8 @@ class EncodingInteroperabilityTest {
                         EXTENDED_HEX,
                         DataEncoding.BASE64,
                         "AP+AYWK" + "A".repeat(62) + "EgAAAAAAAAA/gBC",
+                        DataEncoding.BASE64_URL,
+                        "AP-AYWK" + "A".repeat(62) + "EgAAAAAAAAA_gBC",
                         DataEncoding.URL_PERCENT,
                         "%00%FF%80ab%80" + "%00".repeat(46) + "H" + "%00".repeat(7) + "%FE%00B");
 
@@ -160,7 +164,7 @@ class EncodingInteroperabilityTest {
     @ParameterizedTest
     @EnumSource(
             value = DataEncoding.class,
-            names = {"HEX", "BASE64", "URL_PERCENT"})
+            names = {"HEX", "BASE64", "BASE64_URL", "URL_PERCENT"})
     void testUtf8Baseline(DataEncoding outputEncoding) {
 
         byte[] originalMessage = BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest");
@@ -210,5 +214,43 @@ class EncodingInteroperabilityTest {
 
         assertArrayEquals(
                 result.extendedMessage(), BinaryCodec.decode(outputEncoding, expectedOutput));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = DataEncoding.class,
+            names = {"BASE64", "BASE64_URL"})
+    void testUnpaddedBase64Interoperability(DataEncoding encoding) {
+
+        String originalText =
+                switch (encoding) {
+                    case BASE64 -> "AP+AYWI";
+                    case BASE64_URL -> "AP-AYWI";
+                    default -> throw new IllegalArgumentException(
+                            "Expected a Base64 encoding");
+                };
+
+        byte[] originalMessage = BinaryCodec.decode(encoding, originalText);
+
+        byte[] appendData =
+                BinaryCodec.decode(DataEncoding.HEX, "fe0042");
+
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        originalMessage,
+                        HexFormat.of().parseHex(ORIGINAL_DIGEST),
+                        4,
+                        appendData);
+
+        LengthExtensionResult result =
+                service.extend(HashAlgorithm.MD5, request);
+
+        assertArrayEquals(
+                HexFormat.of().parseHex(EXTENDED_HEX),
+                result.extendedMessage());
+
+        assertArrayEquals(
+                HexFormat.of().parseHex(EXTENDED_DIGEST),
+                result.extendedDigestBytes());
     }
 }
