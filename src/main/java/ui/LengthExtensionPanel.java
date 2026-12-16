@@ -325,12 +325,9 @@ public final class LengthExtensionPanel extends JPanel {
         long secretLength;
 
         try {
-            secretLength = Long.parseLong(
-                    secretLengthField.getText().strip());
+            secretLength = Long.parseLong(secretLengthField.getText().strip());
         } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException(
-                    "Secret length must be a valid integer.",
-                    exception);
+            throw new IllegalArgumentException("Secret length must be a valid integer.", exception);
         }
 
         byte[] originalDigest =
