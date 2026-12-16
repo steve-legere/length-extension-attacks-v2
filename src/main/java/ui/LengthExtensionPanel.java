@@ -27,12 +27,27 @@ import model.LengthExtensionResult;
  */
 public final class LengthExtensionPanel extends JPanel {
 
+    /**
+     * Identifies the available digest input processing modes.
+     *
+     * <p>Automatic detection is a processing mode rather than a textual encoding.
+     */
+    private enum DigestInputMode {
+        AUTO,
+        HEX,
+        BASE64,
+        BASE64_URL,
+        URL_PERCENT
+    }
+
     // Algorithm and operation parameters
     private final JComboBox<HashAlgorithm> algorithmSelector =
             new JComboBox<>(HashAlgorithm.values());
 
     private final JTextField secretLengthField = new JTextField(10);
     private final JTextField originalDigestField = new JTextField(40);
+    private final JComboBox<DigestInputMode> digestInputEncodingSelector =
+            new JComboBox<>(DigestInputMode.values());
     private final JLabel digestValidationLabel = new JLabel();
     private final JLabel algorithmSuggestionLabel = new JLabel(" ");
 
@@ -98,9 +113,14 @@ public final class LengthExtensionPanel extends JPanel {
         extendedDigestField.setEditable(false);
         extendedMessageArea.setEditable(false);
 
+        digestInputEncodingSelector.setSelectedItem(DigestInputMode.AUTO);
+
         secretLengthField.setToolTipText("Assumed length of the secret prefix in bytes");
 
-        originalDigestField.setToolTipText("Original hash digest in hexadecimal format");
+        originalDigestField.setToolTipText("Original hash digest in the selected input encoding");
+
+        digestInputEncodingSelector.setToolTipText(
+                "Automatically detect or explicitly select the original digest encoding");
 
         copyDigestButton.setEnabled(false);
         copyMessageButton.setEnabled(false);
@@ -125,7 +145,14 @@ public final class LengthExtensionPanel extends JPanel {
 
         addField(form, row++, "Algorithm:", algorithmSelector);
         addField(form, row++, "Secret length (bytes):", secretLengthField);
-        addField(form, row++, "Original digest:", originalDigestField);
+
+        JPanel digestInputPanel = new JPanel(new BorderLayout(6, 0));
+
+        digestInputPanel.add(originalDigestField, BorderLayout.CENTER);
+
+        digestInputPanel.add(digestInputEncodingSelector, BorderLayout.EAST);
+
+        addField(form, row++, "Original digest:", digestInputPanel);
 
         GridBagConstraints validationConstraints = new GridBagConstraints();
 
@@ -302,15 +329,39 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
-     * Validates the current original digest using the configured digest encoding.
+     * Validates the current original digest using automatic detection or an explicitly selected
+     * encoding.
+     *
+     * <p>Explicit encoding selection bypasses automatic detection. Alternative encodings are not
+     * attempted if validation fails.
      *
      * @param algorithm the selected hashing algorithm
      * @return the digest validation result
      */
     private DigestInputValidator.Result validateOriginalDigest(HashAlgorithm algorithm) {
 
-        return DigestInputValidator.validateExplicit(
-                algorithm, DataEncoding.HEX, originalDigestField.getText());
+        DigestInputMode mode = (DigestInputMode) digestInputEncodingSelector.getSelectedItem();
+
+        Objects.requireNonNull(mode, "Digest input mode cannot be null");
+
+        String digest = originalDigestField.getText();
+
+        return switch (mode) {
+            case AUTO -> DigestInputValidator.validateAuto(algorithm, digest);
+
+            case HEX -> DigestInputValidator.validateExplicit(algorithm, DataEncoding.HEX, digest);
+
+            case BASE64 ->
+                    DigestInputValidator.validateExplicit(algorithm, DataEncoding.BASE64, digest);
+
+            case BASE64_URL ->
+                    DigestInputValidator.validateExplicit(
+                            algorithm, DataEncoding.BASE64_URL, digest);
+
+            case URL_PERCENT ->
+                    DigestInputValidator.validateExplicit(
+                            algorithm, DataEncoding.URL_PERCENT, digest);
+        };
     }
 
     /**
@@ -323,19 +374,31 @@ public final class LengthExtensionPanel extends JPanel {
     private static String getDigestValidationFeedback(
             HashAlgorithm algorithm, DigestInputValidator.Result validation) {
 
+        String encoding = validation.encoding().map(DataEncoding::name).orElse("Unknown encoding");
+
         return switch (validation.status()) {
-            case EMPTY -> "Enter a hexadecimal digest.";
+            case EMPTY -> "Enter an original digest.";
 
             case INVALID_REPRESENTATION ->
-                    validation.decodingError().orElse("Invalid digest representation.");
+                    "%s: %s"
+                            .formatted(
+                                    encoding,
+                                    validation
+                                            .decodingError()
+                                            .orElse("Invalid digest representation."));
 
             case UNRECOGNIZED_ENCODING -> "Unable to identify digest encoding.";
 
             case INCORRECT_LENGTH ->
-                    "Expected a " + algorithm.digestLengthBytes() + "-byte digest.";
+                    "Expected a %d-byte digest (%s decoded to %d bytes)."
+                            .formatted(
+                                    algorithm.digestLengthBytes(),
+                                    encoding,
+                                    validation.digestBytes().length);
 
             case VALID ->
-                    "Valid %s digest (%d bits).".formatted(algorithm, algorithm.digestLengthBits());
+                    "Valid %s digest (%d bits, %s)."
+                            .formatted(algorithm, algorithm.digestLengthBits(), encoding);
         };
     }
 
@@ -520,6 +583,8 @@ public final class LengthExtensionPanel extends JPanel {
         originalEncodingSelector.addActionListener(event -> clearResults());
 
         appendEncodingSelector.addActionListener(event -> clearResults());
+
+        digestInputEncodingSelector.addActionListener(event -> clearResults());
     }
 
     /**
@@ -551,8 +616,8 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
-     * Registers listeners that refresh digest validation and algorithm suggestions when the digest
-     * or selected algorithm changes.
+     * Registers listeners that refresh digest validation and algorithm suggestions when the digest,
+     * selected algorithm, or digest input encoding changes.
      */
     private void registerDigestValidation() {
         originalDigestField
@@ -577,6 +642,8 @@ public final class LengthExtensionPanel extends JPanel {
                         });
 
         algorithmSelector.addActionListener(event -> refreshDigestValidation());
+
+        digestInputEncodingSelector.addActionListener(event -> refreshDigestValidation());
     }
 
     /**

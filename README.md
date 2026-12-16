@@ -9,11 +9,13 @@ Length Extension Attacks V2 is a Java rewrite of the original [Length Extension 
 - Manual MD5 length extension with a user-supplied secret-length assumption.
 - Independent message and append-data inputs in UTF-8, hexadecimal, Base64, Base64URL or RFC 3986 URL percent encoding.
 - Binary-safe extended message output in hexadecimal, Base64, Base64URL or URL percent encoding.
-- Hexadecimal digest input and output, with live validation and algorithm suggestions.
+- Automatic digest input encoding detection with manual override for hexadecimal, Base64, Base64URL and URL percent encoding.
+- Live digest validation, manual algorithm selection and compatible algorithm suggestions.
+- Hexadecimal digest output.
 - Cached results, dynamic message output re-encoding and clipboard controls.
 - Dedicated Burp Suite tab using the Montoya API.
 
-The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. A standalone automatic digest encoding detector is implemented and unit-tested. Digest encoding selection, automatic detection and configurable padding are not yet exposed in the GUI.
+The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. Automatic digest input encoding detection and explicit encoding selection are available in the GUI. Independent digest output encoding and representation controls remain under development.
 
 ## Development roadmap
 
@@ -28,7 +30,7 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
   and explicit handling of unrecognized representations
 - [x] Consistent binary digest validation, algorithm suggestions and error feedback
 - [x] Integrated automatic and explicit digest validation (backend)
-- [ ] Automatic digest encoding detection in the GUI with manual override
+- [x] Automatic digest encoding detection in the GUI with manual override
 - [ ] Independent digest input and output encoding controls
 - [ ] Match original digest representation, including hexadecimal capitalization and Base64 padding
 - [ ] Secret-length range and batch generation
