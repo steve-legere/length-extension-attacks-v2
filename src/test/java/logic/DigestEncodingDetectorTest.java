@@ -2,6 +2,7 @@ package logic;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import model.DataEncoding;
 import org.junit.jupiter.api.Test;
@@ -88,5 +89,94 @@ class DigestEncodingDetectorTest {
 
         // Verify that detection and decoding recover the expected bytes.
         assertArrayEquals(expectedDigest, actualDigest);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "abc, HEX",
+        "abc%20%GG, URL_PERCENT",
+        "abc%20%, URL_PERCENT",
+        "abc%2, BASE64",
+        "%GG, BASE64",
+        "+_8=, BASE64_URL",
+        "-/8=, BASE64_URL",
+        "SGVsbG8===, BASE64",
+        "SGVs bG8=, BASE64",
+        "ＡＢ, BASE64"
+    })
+    void testMalformedRepresentations(String text, DataEncoding expectedEncoding) {
+
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+
+        // Detection identifies the likely representation.
+        assertEquals(expectedEncoding, detectedEncoding);
+
+        // Decoding is responsible for validating that representation.
+        assertThrows(
+                IllegalArgumentException.class, () -> BinaryCodec.decode(detectedEncoding, text));
+    }
+
+    @Test
+    void testHexadecimalPrecedenceDecodingFailure() {
+        String text = "AAA";
+
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+
+        assertEquals(DataEncoding.HEX, detectedEncoding);
+
+        // The automatically detected representation is invalid.
+        assertThrows(
+                IllegalArgumentException.class, () -> BinaryCodec.decode(detectedEncoding, text));
+
+        // Explicitly selecting Base64 would successfully decode the input.
+        assertArrayEquals(new byte[2], BinaryCodec.decode(DataEncoding.BASE64, text));
+    }
+
+    @Test
+    void testAmbiguousDigestLength() {
+        String text = "AA".repeat(11);
+
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+
+        assertEquals(DataEncoding.HEX, detectedEncoding);
+
+        byte[] hexadecimalDigest = BinaryCodec.decode(detectedEncoding, text);
+
+        byte[] base64Digest = BinaryCodec.decode(DataEncoding.BASE64, text);
+
+        assertEquals(11, hexadecimalDigest.length);
+        assertEquals(16, base64Digest.length);
+
+        assertArrayEquals(HexFormat.of().parseHex(text), hexadecimalDigest);
+
+        assertArrayEquals(new byte[16], base64Digest);
+    }
+
+    @Test
+    void testIndistinguishableBase64Variants() {
+        String text = "SGVsbG8";
+
+        assertEquals(DataEncoding.BASE64, DigestEncodingDetector.detect(text));
+
+        byte[] standard = BinaryCodec.decode(DataEncoding.BASE64, text);
+
+        byte[] urlSafe = BinaryCodec.decode(DataEncoding.BASE64_URL, text);
+
+        assertArrayEquals("Hello".getBytes(StandardCharsets.US_ASCII), standard);
+
+        assertArrayEquals(standard, urlSafe);
+    }
+
+    @Test
+    void testSingleLayerDecoding() {
+        String text = "SGVsbG8%3D";
+
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+
+        assertEquals(DataEncoding.URL_PERCENT, detectedEncoding);
+
+        byte[] decoded = BinaryCodec.decode(detectedEncoding, text);
+
+        assertArrayEquals("SGVsbG8=".getBytes(StandardCharsets.US_ASCII), decoded);
     }
 }

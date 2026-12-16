@@ -60,7 +60,7 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Codec and end-to-end message encoding interoperability tests, including Base64URL and unpadded inputs
 - [x] Unit tests for automatic digest encoding detection and precedence
 - [x] Automatic digest detection and decoding interoperability tests
-- [ ] Detection edge cases, ambiguous representations and malformed input testing
+- [x] Detection edge cases, ambiguous representations and malformed input testing
 - [ ] Digest encoding and algorithm candidate regression tests
 - [ ] Validate additional hash algorithms against independent reference implementations
 - [ ] Complete Burp integration testing, optimization and final regression testing
