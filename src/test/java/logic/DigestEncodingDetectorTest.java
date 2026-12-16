@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
+import java.util.Optional;
 import model.DataEncoding;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +36,7 @@ class DigestEncodingDetectorTest {
     })
     void testEncodingDetection(String text, DataEncoding expectedEncoding) {
 
-        assertEquals(expectedEncoding, DigestEncodingDetector.detect(text));
+        assertEquals(Optional.of(expectedEncoding), DigestEncodingDetector.detect(text));
     }
 
     @ParameterizedTest
@@ -49,7 +50,7 @@ class DigestEncodingDetectorTest {
     })
     void testDetectionPrecedence(String text, DataEncoding expectedEncoding) {
 
-        assertEquals(expectedEncoding, DigestEncodingDetector.detect(text));
+        assertEquals(Optional.of(expectedEncoding), DigestEncodingDetector.detect(text));
     }
 
     @ParameterizedTest
@@ -80,7 +81,7 @@ class DigestEncodingDetectorTest {
         byte[] expectedDigest = HexFormat.of().parseHex(REFERENCE_DIGEST);
 
         // Detect the encoding of the supplied digest.
-        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text).orElseThrow();
 
         assertEquals(expectedEncoding, detectedEncoding);
 
@@ -92,26 +93,15 @@ class DigestEncodingDetectorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-        "abc, HEX",
-        "abc%20%GG, URL_PERCENT",
-        "abc%20%, URL_PERCENT",
-        "abc%2, BASE64",
-        "%GG, BASE64",
-        "+_8=, BASE64_URL",
-        "-/8=, BASE64_URL",
-        "SGVsbG8===, BASE64",
-        "SGVs bG8=, BASE64",
-        "ＡＢ, BASE64"
-    })
+    @CsvSource({"abc, HEX", "abc%20%GG, URL_PERCENT", "abc%20%, URL_PERCENT", "SGVsbG8===, BASE64"})
     void testMalformedRepresentations(String text, DataEncoding expectedEncoding) {
 
-        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text).orElseThrow();
 
-        // Detection identifies the likely representation.
+        // The likely representation can still be identified.
         assertEquals(expectedEncoding, detectedEncoding);
 
-        // Decoding is responsible for validating that representation.
+        // Structural validation remains the responsibility of the codec.
         assertThrows(
                 IllegalArgumentException.class, () -> BinaryCodec.decode(detectedEncoding, text));
     }
@@ -120,7 +110,7 @@ class DigestEncodingDetectorTest {
     void testHexadecimalPrecedenceDecodingFailure() {
         String text = "AAA";
 
-        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text).orElseThrow();
 
         assertEquals(DataEncoding.HEX, detectedEncoding);
 
@@ -136,7 +126,7 @@ class DigestEncodingDetectorTest {
     void testAmbiguousDigestLength() {
         String text = "AA".repeat(11);
 
-        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text).orElseThrow();
 
         assertEquals(DataEncoding.HEX, detectedEncoding);
 
@@ -156,7 +146,7 @@ class DigestEncodingDetectorTest {
     void testIndistinguishableBase64Variants() {
         String text = "SGVsbG8";
 
-        assertEquals(DataEncoding.BASE64, DigestEncodingDetector.detect(text));
+        assertEquals(Optional.of(DataEncoding.BASE64), DigestEncodingDetector.detect(text));
 
         byte[] standard = BinaryCodec.decode(DataEncoding.BASE64, text);
 
@@ -171,12 +161,28 @@ class DigestEncodingDetectorTest {
     void testSingleLayerDecoding() {
         String text = "SGVsbG8%3D";
 
-        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text).orElseThrow();
 
         assertEquals(DataEncoding.URL_PERCENT, detectedEncoding);
 
         byte[] decoded = BinaryCodec.decode(detectedEncoding, text);
 
         assertArrayEquals("SGVsbG8=".getBytes(StandardCharsets.US_ASCII), decoded);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "abc%2",
+                "%GG",
+                "+_8=",
+                "-/8=",
+                "SGVs bG8=",
+                "ＡＢ",
+                "abc!",
+                "hello@example.com"
+            })
+    void testUnrecognizedRepresentations(String text) {
+        assertTrue(DigestEncodingDetector.detect(text).isEmpty());
     }
 }

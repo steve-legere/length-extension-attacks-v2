@@ -24,7 +24,8 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Binary-safe message encoding and decoding, including Base64URL
 - [x] Configurable Base64 and Base64URL output padding at the codec level
 - [x] Live hexadecimal digest validation and algorithm suggestions
-- [x] Single-layer digest encoding detection engine
+- [x] Single-layer digest encoding detection with deterministic precedence
+  and explicit handling of unrecognized representations
 - [ ] Digest validation and algorithm suggestions based on decoded byte length; remove automatic algorithm selection
 - [ ] Automatic digest encoding detection in the GUI with manual override
 - [ ] Independent digest input and output encoding controls
@@ -61,7 +62,8 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Unit tests for automatic digest encoding detection and precedence
 - [x] Automatic digest detection and decoding interoperability tests
 - [x] Detection edge cases, ambiguous representations and malformed input testing
-- [ ] Digest encoding and algorithm candidate regression tests
+- [x] Digest encoding detection, decoding interoperability, ambiguity
+  and malformed/unrecognized input testing
 - [ ] Validate additional hash algorithms against independent reference implementations
 - [ ] Complete Burp integration testing, optimization and final regression testing
 - [ ] Publish usage and installation documentation
@@ -74,7 +76,12 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 
 ## Scope
 
-The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding detection uses deterministic precedence: inputs containing a valid percent escape, non-empty ASCII hex-only inputs (regardless of case), inputs containing `-` or `_`, then standard Base64. Detection is heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length extension.
+The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding detection uses deterministic precedence:
+URL percent encoding, hexadecimal, Base64URL, and standard Base64.
+Inputs that do not resemble any supported encoding are reported as
+unrecognized. Detection does not guarantee successful decoding,
+and alternative encodings are not automatically attempted when
+decoding or digest length validation fails. Detection is heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length extension.
 
 ## Technology stack
 
