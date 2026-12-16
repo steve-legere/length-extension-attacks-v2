@@ -180,9 +180,6 @@ public final class DigestInputValidator {
                     case EMPTY -> Status.EMPTY;
                     case INCORRECT_LENGTH -> Status.INCORRECT_LENGTH;
                     case VALID -> Status.VALID;
-                    case INVALID_CHARACTERS ->
-                            throw new IllegalStateException(
-                                    "Unexpected character validation failure for binary data");
                 };
 
         return new Result(status, Optional.of(encoding), digestBytes, candidates, Optional.empty());

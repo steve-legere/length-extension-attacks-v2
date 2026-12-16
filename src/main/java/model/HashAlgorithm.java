@@ -44,13 +44,4 @@ public enum HashAlgorithm {
     public int digestLengthBytes() {
         return digestLengthBytes;
     }
-
-    /**
-     * Returns the number of characters required to represent the digest in hexadecimal notation.
-     *
-     * @return the hexadecimal digest length
-     */
-    public int digestLengthHex() {
-        return digestLengthBytes * 2;
-    }
 }
