@@ -30,7 +30,8 @@ class EncodingInteroperabilityTest {
      * Generates every combination of binary-safe original message, appended data, and output
      * encodings.
      *
-     * @return encoding combinations (total # is # of encoding schemes cubed) and their reference values
+     * @return encoding combinations (total # is # of encoding schemes cubed) and their reference
+     *     values
      */
     private static Stream<Arguments> encodingCombinations() {
 
@@ -226,31 +227,21 @@ class EncodingInteroperabilityTest {
                 switch (encoding) {
                     case BASE64 -> "AP+AYWI";
                     case BASE64_URL -> "AP-AYWI";
-                    default -> throw new IllegalArgumentException(
-                            "Expected a Base64 encoding");
+                    default -> throw new IllegalArgumentException("Expected a Base64 encoding");
                 };
 
         byte[] originalMessage = BinaryCodec.decode(encoding, originalText);
 
-        byte[] appendData =
-                BinaryCodec.decode(DataEncoding.HEX, "fe0042");
+        byte[] appendData = BinaryCodec.decode(DataEncoding.HEX, "fe0042");
 
         LengthExtensionRequest request =
                 LengthExtensionRequest.fromDigestBytes(
-                        originalMessage,
-                        HexFormat.of().parseHex(ORIGINAL_DIGEST),
-                        4,
-                        appendData);
+                        originalMessage, HexFormat.of().parseHex(ORIGINAL_DIGEST), 4, appendData);
 
-        LengthExtensionResult result =
-                service.extend(HashAlgorithm.MD5, request);
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
 
-        assertArrayEquals(
-                HexFormat.of().parseHex(EXTENDED_HEX),
-                result.extendedMessage());
+        assertArrayEquals(HexFormat.of().parseHex(EXTENDED_HEX), result.extendedMessage());
 
-        assertArrayEquals(
-                HexFormat.of().parseHex(EXTENDED_DIGEST),
-                result.extendedDigestBytes());
+        assertArrayEquals(HexFormat.of().parseHex(EXTENDED_DIGEST), result.extendedDigestBytes());
     }
 }

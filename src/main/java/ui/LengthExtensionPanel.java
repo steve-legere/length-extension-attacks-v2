@@ -62,7 +62,10 @@ public final class LengthExtensionPanel extends JPanel {
     private final JComboBox<DataEncoding> outputEncodingSelector =
             new JComboBox<>(
                     new DataEncoding[] {
-                        DataEncoding.HEX, DataEncoding.BASE64, DataEncoding.URL_PERCENT
+                        DataEncoding.HEX,
+                        DataEncoding.BASE64,
+                        DataEncoding.BASE64_URL,
+                        DataEncoding.URL_PERCENT
                     });
 
     private final JButton generateButton = new JButton("Generate");
@@ -319,7 +322,16 @@ public final class LengthExtensionPanel extends JPanel {
      * @throws IllegalArgumentException if an input cannot be parsed or decoded
      */
     private LengthExtensionRequest buildRequest() {
-        long secretLength = Long.parseLong(secretLengthField.getText().strip());
+        long secretLength;
+
+        try {
+            secretLength = Long.parseLong(
+                    secretLengthField.getText().strip());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(
+                    "Secret length must be a valid integer.",
+                    exception);
+        }
 
         byte[] originalDigest =
                 BinaryCodec.decode(DataEncoding.HEX, originalDigestField.getText().strip());
@@ -361,13 +373,6 @@ public final class LengthExtensionPanel extends JPanel {
 
             copyDigestButton.setEnabled(true);
             copyMessageButton.setEnabled(true);
-
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Secret length must be a valid integer.",
-                    "Invalid Secret Length",
-                    JOptionPane.ERROR_MESSAGE);
 
         } catch (IllegalArgumentException | ArithmeticException e) {
             JOptionPane.showMessageDialog(

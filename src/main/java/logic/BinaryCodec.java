@@ -38,9 +38,8 @@ public final class BinaryCodec {
 
         return switch (encoding) {
             case UTF8 -> decodeUtf8(text);
-            case HEX -> HexFormat.of().parseHex(text);
-            case BASE64 -> Base64.getDecoder().decode(text);
-            case BASE64_URL -> Base64.getUrlDecoder().decode(text);
+            case HEX -> decodeHex(text);
+            case BASE64, BASE64_URL -> decodeBase64(encoding, text);
             case URL_PERCENT -> decodeUrlPercent(text);
         };
     }
@@ -103,6 +102,54 @@ public final class BinaryCodec {
         }
 
         return encoder.encodeToString(data);
+    }
+
+    /**
+     * Decodes a hexadecimal representation into binary data.
+     *
+     * @param text the hexadecimal input
+     * @return the decoded binary data
+     * @throws IllegalArgumentException if the input contains invalid
+     *     hexadecimal characters or has an odd number of characters
+     */
+    private static byte[] decodeHex(String text) {
+        try {
+            return HexFormat.of().parseHex(text);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid HEX input: contains illegal characters "
+                            + "or an odd number of characters.",
+                    exception);
+        }
+    }
+
+    /**
+     * Decodes standard or URL-safe Base64 text.
+     *
+     * @param encoding the Base64 encoding variant
+     * @param text the encoded text
+     * @return the decoded binary data
+     * @throws IllegalArgumentException if the encoding is unsupported
+     *     or the input is malformed
+     */
+    private static byte[] decodeBase64(DataEncoding encoding, String text) {
+        Base64.Decoder decoder =
+                switch (encoding) {
+                    case BASE64 -> Base64.getDecoder();
+                    case BASE64_URL -> Base64.getUrlDecoder();
+                    default ->
+                            throw new IllegalArgumentException(
+                                    "Encoding must be a Base64 variant");
+                };
+
+        try {
+            return decoder.decode(text);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid " + encoding
+                            + " input: contains illegal characters or incorrect padding.",
+                    exception);
+        }
     }
 
     /**
