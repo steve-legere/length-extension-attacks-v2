@@ -21,8 +21,8 @@ Length Extension Attacks V2 is a Java rewrite of the original [Length Extension 
 - [x] Single secret-length assumption and extended message generation
 - [x] Binary-safe message encoding and decoding
 - [x] Live digest validation and algorithm suggestions
-- [ ] Migrate internal digest representations from hexadecimal strings to raw bytes
-- [ ] Support Base64URL and padded/unpadded Base64
+- [x] Migrate internal digest representations from hexadecimal strings to raw bytes
+- [x] Support Base64URL and padded/unpadded Base64
 - [ ] Single-layer digest encoding detection with manual override
 - [ ] Suggest algorithms using decoded digest length; remove automatic algorithm selection
 - [ ] Independent digest encoding controls, including matching the original representation
@@ -54,8 +54,8 @@ Length Extension Attacks V2 is a Java rewrite of the original [Length Extension 
 - [x] Automated testing framework
 - [x] MD5 validation against independent reference implementations
 - [x] Initial manual validation in Burp Suite
-- [ ] Complete MD5 baseline integration testing
-- [ ] Regression testing for binary digest migration and encoding interoperability
+- [x] Complete MD5 baseline integration testing
+- [x] Regression testing for binary digest migration and encoding interoperability
 - [ ] Validate all additional algorithms against independent implementations
 - [ ] Complete integration and regression testing
 - [ ] Publish usage and installation documentation
