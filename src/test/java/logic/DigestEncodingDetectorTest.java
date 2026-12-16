@@ -2,6 +2,7 @@ package logic;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.HexFormat;
 import model.DataEncoding;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,6 +10,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DigestEncodingDetectorTest {
+
+    private static final String REFERENCE_DIGEST = "912679331fa3047d4ddd866c03e3056f";
 
     @ParameterizedTest
     @CsvSource({
@@ -57,5 +60,33 @@ class DigestEncodingDetectorTest {
     @Test
     void testNullInput() {
         assertThrows(NullPointerException.class, () -> DigestEncodingDetector.detect(null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "912679331fa3047d4ddd866c03e3056f, HEX",
+        "912679331FA3047D4DDD866C03E3056F, HEX",
+        "912679331fA3047d4DdD866c03E3056f, HEX",
+        "kSZ5Mx+jBH1N3YZsA+MFbw==, BASE64",
+        "kSZ5Mx+jBH1N3YZsA+MFbw, BASE64",
+        "kSZ5Mx-jBH1N3YZsA-MFbw==, BASE64_URL",
+        "kSZ5Mx-jBH1N3YZsA-MFbw, BASE64_URL",
+        "%91%26y3%1F%A3%04%7DM%DD%86l%03%E3%05o, URL_PERCENT",
+        "%91%26%79%33%1F%A3%04%7D%4D%DD%86%6C%03%E3%05%6F, URL_PERCENT"
+    })
+    void testDetectionAndDecoding(String text, DataEncoding expectedEncoding) {
+
+        byte[] expectedDigest = HexFormat.of().parseHex(REFERENCE_DIGEST);
+
+        // Detect the encoding of the supplied digest.
+        DataEncoding detectedEncoding = DigestEncodingDetector.detect(text);
+
+        assertEquals(expectedEncoding, detectedEncoding);
+
+        // Decode using the detected encoding.
+        byte[] actualDigest = BinaryCodec.decode(detectedEncoding, text);
+
+        // Verify that detection and decoding recover the expected bytes.
+        assertArrayEquals(expectedDigest, actualDigest);
     }
 }
