@@ -10,7 +10,6 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import logic.BinaryCodec;
 import logic.DigestInputValidator;
-import logic.DigestValidator;
 import logic.LengthExtensionService;
 import model.DataEncoding;
 import model.HashAlgorithm;
@@ -571,8 +570,10 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
-     * Identifies supported algorithms matching the current digest and updates the corresponding
-     * suggestion feedback.
+     * Identifies supported algorithms matching the decoded digest length and updates the
+     * corresponding suggestion feedback.
+     *
+     * <p>Suggestions are displayed only when the digest has been successfully decoded.
      *
      * <p>If automatic selection is enabled and exactly one supported algorithm matches, that
      * algorithm is selected.
@@ -580,14 +581,28 @@ public final class LengthExtensionPanel extends JPanel {
      * <p>Ambiguous or unsupported digest lengths do not modify the current algorithm selection.
      */
     private void refreshAlgorithmSuggestion() {
-        String digest = originalDigestField.getText().strip();
+        HashAlgorithm algorithm = (HashAlgorithm) algorithmSelector.getSelectedItem();
 
-        if (!DigestValidator.isHexadecimal(digest)) {
+        if (algorithm == null) {
             algorithmSuggestionLabel.setText(" ");
             return;
         }
 
-        List<HashAlgorithm> candidates = DigestValidator.findCandidates(digest);
+        DigestInputValidator.Result validation =
+                DigestInputValidator.validateExplicit(
+                        algorithm, DataEncoding.HEX, originalDigestField.getText());
+
+        DigestInputValidator.Status status = validation.status();
+
+        // Algorithm suggestions require successfully decoded digest bytes.
+        if (status != DigestInputValidator.Status.VALID
+                && status != DigestInputValidator.Status.INCORRECT_LENGTH) {
+
+            algorithmSuggestionLabel.setText(" ");
+            return;
+        }
+
+        List<HashAlgorithm> candidates = validation.candidates();
 
         if (candidates.isEmpty()) {
             algorithmSuggestionLabel.setText("No supported algorithm matches this digest length.");

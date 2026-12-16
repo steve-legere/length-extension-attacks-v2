@@ -26,7 +26,9 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Live hexadecimal digest validation and algorithm suggestions
 - [x] Single-layer digest encoding detection with deterministic precedence
   and explicit handling of unrecognized representations
-- [ ] Digest validation and algorithm suggestions based on decoded byte length; remove automatic algorithm selection
+- [x] Digest validation and algorithm suggestions based on decoded byte length
+- [x] Integrated automatic and explicit digest validation (backend)
+- [ ] Unified digest validation during request construction
 - [ ] Automatic digest encoding detection in the GUI with manual override
 - [ ] Independent digest input and output encoding controls
 - [ ] Match original digest representation, including hexadecimal capitalization and Base64 padding
@@ -59,11 +61,9 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Manual MD5 and message encoding integration testing in Burp Suite
 - [x] Binary digest migration regression tests and defensive copying validation
 - [x] Codec and end-to-end message encoding interoperability tests, including Base64URL and unpadded inputs
-- [x] Unit tests for automatic digest encoding detection and precedence
-- [x] Automatic digest detection and decoding interoperability tests
-- [x] Detection edge cases, ambiguous representations and malformed input testing
-- [x] Digest encoding detection, decoding interoperability, ambiguity
-  and malformed/unrecognized input testing
+- [x] Digest encoding detection, precedence, interoperability and ambiguity testing
+- [x] Integrated automatic and explicit digest validation, including manual override, no-fallback behaviour and malformed input testing
+- [x] Binary digest length validation and algorithm candidate identification tests
 - [ ] Validate additional hash algorithms against independent reference implementations
 - [ ] Complete Burp integration testing, optimization and final regression testing
 - [ ] Publish usage and installation documentation

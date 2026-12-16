@@ -324,4 +324,38 @@ class DigestInputValidatorTest {
                         DigestInputValidator.validateExplicit(
                                 HashAlgorithm.MD5, DataEncoding.HEX, null));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "30, INCORRECT_LENGTH",
+        "31, INVALID_REPRESENTATION",
+        "32, VALID",
+        "33, INVALID_REPRESENTATION",
+        "34, INCORRECT_LENGTH"
+    })
+    void testHexadecimalDigestLengthBoundaries(
+            int characterCount, DigestInputValidator.Status expectedStatus) {
+
+        String digest = "a".repeat(characterCount);
+
+        DigestInputValidator.Result result =
+                DigestInputValidator.validateExplicit(HashAlgorithm.MD5, DataEncoding.HEX, digest);
+
+        assertEquals(expectedStatus, result.status());
+
+        List<HashAlgorithm> expectedCandidates =
+                expectedStatus == DigestInputValidator.Status.VALID
+                        ? List.of(HashAlgorithm.MD5)
+                        : List.of();
+
+        assertEquals(expectedCandidates, result.candidates());
+
+        if (expectedStatus == DigestInputValidator.Status.INVALID_REPRESENTATION) {
+            assertEquals(0, result.digestBytes().length);
+            assertTrue(result.decodingError().isPresent());
+        } else {
+            assertEquals(characterCount / 2, result.digestBytes().length);
+            assertTrue(result.decodingError().isEmpty());
+        }
+    }
 }
