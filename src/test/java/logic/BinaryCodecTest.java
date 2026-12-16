@@ -240,4 +240,26 @@ class BinaryCodecTest {
                 NullPointerException.class,
                 () -> BinaryCodec.encodeBase64(DataEncoding.BASE64, null, true));
     }
+
+    @Test
+    void testHexOddLengthErrorMessage() {
+        IllegalArgumentException exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> BinaryCodec.decode(DataEncoding.HEX, "abcde"));
+
+        assertEquals(
+                "Hexadecimal input contains an odd number of characters.", exception.getMessage());
+    }
+
+    @Test
+    void testHexInvalidCharacterErrorMessage() {
+        IllegalArgumentException exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> BinaryCodec.decode(DataEncoding.HEX, "abcdxyz1"));
+
+        assertEquals(
+                "Hexadecimal input contains non-hexadecimal characters.", exception.getMessage());
+    }
 }

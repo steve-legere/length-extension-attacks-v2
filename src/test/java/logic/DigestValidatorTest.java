@@ -2,6 +2,7 @@ package logic;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.HexFormat;
 import java.util.List;
 import model.HashAlgorithm;
 import org.junit.jupiter.api.Test;
@@ -104,5 +105,89 @@ class DigestValidatorTest {
     @Test
     void testNullDigestCandidates() {
         assertThrows(NullPointerException.class, () -> DigestValidator.findCandidates(null));
+    }
+
+    @Test
+    void testValidBinaryDigest() {
+        byte[] digest = HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72");
+
+        assertEquals(
+                DigestValidator.Status.VALID,
+                DigestValidator.validateBytes(HashAlgorithm.MD5, digest));
+    }
+
+    @Test
+    void testEmptyBinaryDigest() {
+        assertEquals(
+                DigestValidator.Status.EMPTY,
+                DigestValidator.validateBytes(HashAlgorithm.MD5, new byte[0]));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 8, 15, 17, 20, 32, 64})
+    void testIncorrectBinaryDigestLength(int length) {
+        byte[] digest = new byte[length];
+
+        assertEquals(
+                DigestValidator.Status.INCORRECT_LENGTH,
+                DigestValidator.validateBytes(HashAlgorithm.MD5, digest));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0x00, 0x01, 0x7f, 0x80, 0xff})
+    void testValidBinaryDigestValues(int value) {
+        byte[] digest = new byte[16];
+
+        // INTENTIONAL NARROWING: Preserve the supplied unsigned byte value.
+        java.util.Arrays.fill(digest, (byte) value);
+
+        assertEquals(
+                DigestValidator.Status.VALID,
+                DigestValidator.validateBytes(HashAlgorithm.MD5, digest));
+    }
+
+    @Test
+    void testNullBinaryValidationInputs() {
+        assertThrows(
+                NullPointerException.class,
+                () -> DigestValidator.validateBytes(null, new byte[16]));
+
+        assertThrows(
+                NullPointerException.class,
+                () -> DigestValidator.validateBytes(HashAlgorithm.MD5, null));
+    }
+
+    @Test
+    void testBinaryDigestCandidates() {
+        byte[] digest = HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72");
+
+        assertEquals(List.of(HashAlgorithm.MD5), DigestValidator.findCandidatesBytes(digest));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 8, 15, 17, 20, 32, 64})
+    void testUnsupportedBinaryDigestCandidates(int length) {
+        assertTrue(DigestValidator.findCandidatesBytes(new byte[length]).isEmpty());
+    }
+
+    @Test
+    void testEmptyBinaryDigestCandidates() {
+        assertTrue(DigestValidator.findCandidatesBytes(new byte[0]).isEmpty());
+    }
+
+    @Test
+    void testBinaryDigestCandidateContentIndependence() {
+        byte[] firstDigest = new byte[16];
+
+        byte[] secondDigest = HexFormat.of().parseHex("ffffffffffffffffffffffffffffffff");
+
+        assertEquals(
+                DigestValidator.findCandidatesBytes(firstDigest),
+                DigestValidator.findCandidatesBytes(secondDigest));
+    }
+
+    @Test
+    void testNullBinaryDigestCandidates() {
+        assertThrows(NullPointerException.class, () -> DigestValidator.findCandidatesBytes(null));
     }
 }

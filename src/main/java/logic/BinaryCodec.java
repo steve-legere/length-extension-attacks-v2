@@ -77,18 +77,23 @@ public final class BinaryCodec {
      *
      * @param text the hexadecimal input
      * @return the decoded binary data
-     * @throws IllegalArgumentException if the input contains invalid hexadecimal characters or has
-     *     an odd number of characters
+     * @throws IllegalArgumentException if the input contains non-hexadecimal characters or an odd
+     *     number of characters
      */
     private static byte[] decodeHex(String text) {
-        try {
-            return HexFormat.of().parseHex(text);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "Invalid HEX input: contains illegal characters "
-                            + "or an odd number of characters.",
-                    exception);
+        for (int i = 0; i < text.length(); i++) {
+            if (!HexFormat.isHexDigit(text.charAt(i))) {
+                throw new IllegalArgumentException(
+                        "Hexadecimal input contains non-hexadecimal characters.");
+            }
         }
+
+        if (text.length() % 2 != 0) {
+            throw new IllegalArgumentException(
+                    "Hexadecimal input contains an odd number of characters.");
+        }
+
+        return HexFormat.of().parseHex(text);
     }
 
     /**

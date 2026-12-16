@@ -9,6 +9,7 @@ import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import logic.BinaryCodec;
+import logic.DigestInputValidator;
 import logic.DigestValidator;
 import logic.LengthExtensionService;
 import model.DataEncoding;
@@ -501,17 +502,22 @@ public final class LengthExtensionPanel extends JPanel {
 
         String digest = originalDigestField.getText().strip();
 
-        DigestValidator.Status status = DigestValidator.validate(algorithm, digest);
+        DigestInputValidator.Result validation =
+                DigestInputValidator.validateExplicit(algorithm, DataEncoding.HEX, digest);
+
+        DigestInputValidator.Status status = validation.status();
 
         String feedback =
                 switch (status) {
                     case EMPTY -> "Enter a hexadecimal digest.";
 
-                    case INVALID_CHARACTERS -> "Digest contains non-hexadecimal characters.";
+                    case INVALID_REPRESENTATION ->
+                            validation.decodingError().orElse("Invalid digest representation.");
+
+                    case UNRECOGNIZED_ENCODING -> "Unable to identify digest encoding.";
 
                     case INCORRECT_LENGTH ->
-                            "Expected %d hexadecimal characters; received %d."
-                                    .formatted(algorithm.digestLengthHex(), digest.length());
+                            "Expected a " + algorithm.digestLengthBytes() + "-byte digest.";
 
                     case VALID ->
                             "Valid %s digest (%d bits)."
@@ -520,7 +526,7 @@ public final class LengthExtensionPanel extends JPanel {
 
         digestValidationLabel.setText(feedback);
 
-        generateButton.setEnabled(status == DigestValidator.Status.VALID);
+        generateButton.setEnabled(status == DigestInputValidator.Status.VALID);
     }
 
     /**
