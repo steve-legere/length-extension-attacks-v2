@@ -46,18 +46,6 @@ public record LengthExtensionResult(byte[] extendedMessage, byte[] extendedDiges
     }
 
     /**
-     * Returns a defensive copy of the extended message.
-     *
-     * <p>Modifying the returned array does not affect this result.
-     *
-     * @return a copy of the extended message bytes
-     */
-    @Override
-    public byte[] extendedMessage() {
-        return extendedMessage.clone();
-    }
-
-    /**
      * Returns a defensive copy of the extended digest.
      *
      * <p>Modifying the returned array does not affect this result.
@@ -67,6 +55,18 @@ public record LengthExtensionResult(byte[] extendedMessage, byte[] extendedDiges
     @Override
     public byte[] extendedDigestBytes() {
         return extendedDigestBytes.clone();
+    }
+
+    /**
+     * Returns a defensive copy of the extended message.
+     *
+     * <p>Modifying the returned array does not affect this result.
+     *
+     * @return a copy of the extended message bytes
+     */
+    @Override
+    public byte[] extendedMessage() {
+        return extendedMessage.clone();
     }
 
     /**

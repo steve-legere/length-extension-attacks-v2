@@ -17,83 +17,6 @@ public final class Md5LengthExtension {
     private Md5LengthExtension() {}
 
     /**
-     * Performs an MD5 hash length extension operation using the supplied request.
-     *
-     * <p>Reconstructs the original chaining state and glue padding using the known digest, original
-     * message length, and assumed secret prefix length. Continues hashing from the reconstructed
-     * state to calculate the extended digest.
-     *
-     * <p>The resulting extended message contains the original message, reconstructed glue padding,
-     * and appended data, excluding the secret prefix.
-     *
-     * <p>The cryptographic validity of the result depends on the supplied digest and assumed secret
-     * length being correct. This method cannot independently verify either against the unknown
-     * secret.
-     *
-     * @param request the parameters required to perform the length extension
-     * @return the extended message and its calculated digest as raw bytes
-     * @throws NullPointerException if the request is null
-     * @throws IllegalArgumentException if the original digest is not exactly 16 bytes
-     * @throws ArithmeticException if a message length or array size calculation overflows
-     */
-    public static LengthExtensionResult extend(LengthExtensionRequest request) {
-        Objects.requireNonNull(request, "Request cannot be null");
-
-        // Extract request components.
-        byte[] originalMessage = request.originalMessage();
-        byte[] appendData = request.appendData();
-        long secretLength = request.secretLength();
-
-        // Reconstruct the original MD5 chaining state.
-        Md5State originalState = Md5State.fromDigestBytes(request.originalDigestBytes());
-
-        // Reconstruct the original glue padding.
-        byte[] gluePadding = gluePadding(secretLength, originalMessage.length);
-
-        // CHECKED ARITHMETIC: Calculate the total number of bytes
-        // previously processed, including the secret and glue padding.
-        long originalLength = Math.addExact(secretLength, originalMessage.length);
-        long processedLength = Math.addExact(originalLength, gluePadding.length);
-
-        // Construct the extended message, excluding the secret prefix.
-        byte[] extendedMessage = buildExtendedMessage(originalMessage, gluePadding, appendData);
-
-        // Resume hashing from the original chaining state.
-        Md5State extendedState = continueHash(originalState, processedLength, appendData);
-
-        return LengthExtensionResult.fromDigestBytes(
-                extendedMessage, extendedState.toDigestBytes());
-    }
-
-    /**
-     * Reconstructs the original MD5 glue padding using the assumed secret prefix length and the
-     * known message length.
-     *
-     * <p>The padding is calculated from the combined length of the secret prefix and original
-     * message. Neither the contents of the secret nor the contents of the original message are
-     * required.
-     *
-     * @param secretLength the assumed secret prefix length in bytes
-     * @param originalMessageLength the known message length in bytes, excluding the secret prefix
-     * @return the reconstructed MD5 glue padding
-     * @throws IllegalArgumentException if either length is negative
-     * @throws ArithmeticException if the combined length exceeds the representable range of a Java
-     *     long
-     */
-    static byte[] gluePadding(long secretLength, int originalMessageLength) {
-
-        if (secretLength < 0 || originalMessageLength < 0) {
-            throw new IllegalArgumentException("Lengths cannot be negative");
-        }
-
-        // CHECKED ARITHMETIC: Unlike MD5's internal modular arithmetic,
-        // application-level message lengths must not silently overflow.
-        long totalLength = Math.addExact(secretLength, originalMessageLength);
-
-        return Md5Padding.generate(totalLength);
-    }
-
-    /**
      * Constructs an extended message by concatenating the original message, reconstructed glue
      * padding, and additional data.
      *
@@ -191,5 +114,82 @@ public final class Md5LengthExtension {
         }
 
         return currentState;
+    }
+
+    /**
+     * Performs an MD5 hash length extension operation using the supplied request.
+     *
+     * <p>Reconstructs the original chaining state and glue padding using the known digest, original
+     * message length, and assumed secret prefix length. Continues hashing from the reconstructed
+     * state to calculate the extended digest.
+     *
+     * <p>The resulting extended message contains the original message, reconstructed glue padding,
+     * and appended data, excluding the secret prefix.
+     *
+     * <p>The cryptographic validity of the result depends on the supplied digest and assumed secret
+     * length being correct. This method cannot independently verify either against the unknown
+     * secret.
+     *
+     * @param request the parameters required to perform the length extension
+     * @return the extended message and its calculated digest as raw bytes
+     * @throws NullPointerException if the request is null
+     * @throws IllegalArgumentException if the original digest is not exactly 16 bytes
+     * @throws ArithmeticException if a message length or array size calculation overflows
+     */
+    public static LengthExtensionResult extend(LengthExtensionRequest request) {
+        Objects.requireNonNull(request, "Request cannot be null");
+
+        // Extract request components.
+        byte[] originalMessage = request.originalMessage();
+        byte[] appendData = request.appendData();
+        long secretLength = request.secretLength();
+
+        // Reconstruct the original MD5 chaining state.
+        Md5State originalState = Md5State.fromDigestBytes(request.originalDigestBytes());
+
+        // Reconstruct the original glue padding.
+        byte[] gluePadding = gluePadding(secretLength, originalMessage.length);
+
+        // CHECKED ARITHMETIC: Calculate the total number of bytes
+        // previously processed, including the secret and glue padding.
+        long originalLength = Math.addExact(secretLength, originalMessage.length);
+        long processedLength = Math.addExact(originalLength, gluePadding.length);
+
+        // Construct the extended message, excluding the secret prefix.
+        byte[] extendedMessage = buildExtendedMessage(originalMessage, gluePadding, appendData);
+
+        // Resume hashing from the original chaining state.
+        Md5State extendedState = continueHash(originalState, processedLength, appendData);
+
+        return LengthExtensionResult.fromDigestBytes(
+                extendedMessage, extendedState.toDigestBytes());
+    }
+
+    /**
+     * Reconstructs the original MD5 glue padding using the assumed secret prefix length and the
+     * known message length.
+     *
+     * <p>The padding is calculated from the combined length of the secret prefix and original
+     * message. Neither the contents of the secret nor the contents of the original message are
+     * required.
+     *
+     * @param secretLength the assumed secret prefix length in bytes
+     * @param originalMessageLength the known message length in bytes, excluding the secret prefix
+     * @return the reconstructed MD5 glue padding
+     * @throws IllegalArgumentException if either length is negative
+     * @throws ArithmeticException if the combined length exceeds the representable range of a Java
+     *     long
+     */
+    static byte[] gluePadding(long secretLength, int originalMessageLength) {
+
+        if (secretLength < 0 || originalMessageLength < 0) {
+            throw new IllegalArgumentException("Lengths cannot be negative");
+        }
+
+        // CHECKED ARITHMETIC: Unlike MD5's internal modular arithmetic,
+        // application-level message lengths must not silently overflow.
+        long totalLength = Math.addExact(secretLength, originalMessageLength);
+
+        return Md5Padding.generate(totalLength);
     }
 }

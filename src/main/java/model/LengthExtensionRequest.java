@@ -56,30 +56,6 @@ public record LengthExtensionRequest(
     }
 
     /**
-     * Returns a defensive copy of the original message.
-     *
-     * <p>Modifying the returned array does not affect this request.
-     *
-     * @return a copy of the original message bytes
-     */
-    @Override
-    public byte[] originalMessage() {
-        return originalMessage.clone();
-    }
-
-    /**
-     * Returns a defensive copy of the original digest.
-     *
-     * <p>Modifying the returned array does not affect this request.
-     *
-     * @return a copy of the original digest bytes
-     */
-    @Override
-    public byte[] originalDigestBytes() {
-        return originalDigestBytes.clone();
-    }
-
-    /**
      * Returns a defensive copy of the data to be appended.
      *
      * <p>Modifying the returned array does not affect this request.
@@ -109,5 +85,29 @@ public record LengthExtensionRequest(
 
         return new LengthExtensionRequest(
                 originalMessage, originalDigest, secretLength, appendData);
+    }
+
+    /**
+     * Returns a defensive copy of the original digest.
+     *
+     * <p>Modifying the returned array does not affect this request.
+     *
+     * @return a copy of the original digest bytes
+     */
+    @Override
+    public byte[] originalDigestBytes() {
+        return originalDigestBytes.clone();
+    }
+
+    /**
+     * Returns a defensive copy of the original message.
+     *
+     * <p>Modifying the returned array does not affect this request.
+     *
+     * @return a copy of the original message bytes
+     */
+    @Override
+    public byte[] originalMessage() {
+        return originalMessage.clone();
     }
 }

@@ -66,86 +66,6 @@ public final class Md5Compression {
     private Md5Compression() {}
 
     /**
-     * Returns the additive constant for a specified MD5 compression operation.
-     *
-     * @param step the zero-based operation index, from 0 to 63
-     * @return the corresponding 32-bit additive constant
-     * @throws IndexOutOfBoundsException if the operation index is invalid
-     */
-    static int roundConstant(int step) {
-        return ROUND_CONSTANTS[step];
-    }
-
-    /**
-     * Returns the circular left rotation distance for a specified MD5 compression operation.
-     *
-     * @param step the zero-based operation index, from 0 to 63
-     * @return the rotation distance in bits
-     * @throws IndexOutOfBoundsException if the operation index is invalid
-     */
-    static int rotationDistance(int step) {
-        return ROTATION_DISTANCES[step];
-    }
-
-    /**
-     * Computes the MD5 auxiliary function F, used during the first round.
-     *
-     * <p>For each bit position, selects the corresponding bit from y when the bit in x is set, or
-     * from z otherwise.
-     *
-     * @param x the first 32-bit input word
-     * @param y the second 32-bit input word
-     * @param z the third 32-bit input word
-     * @return the resulting 32-bit word
-     */
-    static int f(int x, int y, int z) {
-        return (x & y) | (~x & z);
-    }
-
-    /**
-     * Computes the MD5 auxiliary function G, used during the second round.
-     *
-     * <p>For each bit position, selects the corresponding bit from x when the bit in z is set, or
-     * from y otherwise.
-     *
-     * @param x the first 32-bit input word
-     * @param y the second 32-bit input word
-     * @param z the third 32-bit input word
-     * @return the resulting 32-bit word
-     */
-    static int g(int x, int y, int z) {
-        return (x & z) | (y & ~z);
-    }
-
-    /**
-     * Computes the MD5 auxiliary function H, used during the third round.
-     *
-     * <p>Computes the bitwise parity of the three input words using XOR.
-     *
-     * @param x the first 32-bit input word
-     * @param y the second 32-bit input word
-     * @param z the third 32-bit input word
-     * @return the resulting 32-bit word
-     */
-    static int h(int x, int y, int z) {
-        return x ^ y ^ z;
-    }
-
-    /**
-     * Computes the MD5 auxiliary function I, used during the fourth round.
-     *
-     * <p>Performs a nonlinear Boolean transformation using bitwise XOR, OR, and NOT operations.
-     *
-     * @param x the first 32-bit input word
-     * @param y the second 32-bit input word
-     * @param z the third 32-bit input word
-     * @return the resulting 32-bit word
-     */
-    static int i(int x, int y, int z) {
-        return y ^ (x | ~z);
-    }
-
-    /**
      * Processes a single 512-bit message block using the supplied MD5 chaining state.
      *
      * <p>The block is decoded into sixteen little-endian 32-bit words and processed through the
@@ -226,5 +146,85 @@ public final class Md5Compression {
         // INTENTIONAL OVERFLOW: The feed-forward operation adds each
         // working register to its original state word modulo 2^32.
         return new Md5State(state.a() + a, state.b() + b, state.c() + c, state.d() + d);
+    }
+
+    /**
+     * Computes the MD5 auxiliary function F, used during the first round.
+     *
+     * <p>For each bit position, selects the corresponding bit from y when the bit in x is set, or
+     * from z otherwise.
+     *
+     * @param x the first 32-bit input word
+     * @param y the second 32-bit input word
+     * @param z the third 32-bit input word
+     * @return the resulting 32-bit word
+     */
+    static int f(int x, int y, int z) {
+        return (x & y) | (~x & z);
+    }
+
+    /**
+     * Computes the MD5 auxiliary function G, used during the second round.
+     *
+     * <p>For each bit position, selects the corresponding bit from x when the bit in z is set, or
+     * from y otherwise.
+     *
+     * @param x the first 32-bit input word
+     * @param y the second 32-bit input word
+     * @param z the third 32-bit input word
+     * @return the resulting 32-bit word
+     */
+    static int g(int x, int y, int z) {
+        return (x & z) | (y & ~z);
+    }
+
+    /**
+     * Computes the MD5 auxiliary function H, used during the third round.
+     *
+     * <p>Computes the bitwise parity of the three input words using XOR.
+     *
+     * @param x the first 32-bit input word
+     * @param y the second 32-bit input word
+     * @param z the third 32-bit input word
+     * @return the resulting 32-bit word
+     */
+    static int h(int x, int y, int z) {
+        return x ^ y ^ z;
+    }
+
+    /**
+     * Computes the MD5 auxiliary function I, used during the fourth round.
+     *
+     * <p>Performs a nonlinear Boolean transformation using bitwise XOR, OR, and NOT operations.
+     *
+     * @param x the first 32-bit input word
+     * @param y the second 32-bit input word
+     * @param z the third 32-bit input word
+     * @return the resulting 32-bit word
+     */
+    static int i(int x, int y, int z) {
+        return y ^ (x | ~z);
+    }
+
+    /**
+     * Returns the additive constant for a specified MD5 compression operation.
+     *
+     * @param step the zero-based operation index, from 0 to 63
+     * @return the corresponding 32-bit additive constant
+     * @throws IndexOutOfBoundsException if the operation index is invalid
+     */
+    static int roundConstant(int step) {
+        return ROUND_CONSTANTS[step];
+    }
+
+    /**
+     * Returns the circular left rotation distance for a specified MD5 compression operation.
+     *
+     * @param step the zero-based operation index, from 0 to 63
+     * @return the rotation distance in bits
+     * @throws IndexOutOfBoundsException if the operation index is invalid
+     */
+    static int rotationDistance(int step) {
+        return ROTATION_DISTANCES[step];
     }
 }

@@ -45,6 +45,126 @@ public final class BinaryCodec {
     }
 
     /**
+     * Decodes standard or URL-safe Base64 text.
+     *
+     * @param encoding the Base64 encoding variant
+     * @param text the encoded text
+     * @return the decoded binary data
+     * @throws IllegalArgumentException if the encoding is unsupported or the input is malformed
+     */
+    private static byte[] decodeBase64(DataEncoding encoding, String text) {
+        Base64.Decoder decoder =
+                switch (encoding) {
+                    case BASE64 -> Base64.getDecoder();
+                    case BASE64_URL -> Base64.getUrlDecoder();
+                    default ->
+                            throw new IllegalArgumentException("Encoding must be a Base64 variant");
+                };
+
+        try {
+            return decoder.decode(text);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid "
+                            + encoding
+                            + " input: contains illegal characters or incorrect padding.",
+                    exception);
+        }
+    }
+
+    /**
+     * Decodes a hexadecimal representation into binary data.
+     *
+     * @param text the hexadecimal input
+     * @return the decoded binary data
+     * @throws IllegalArgumentException if the input contains invalid hexadecimal characters or has
+     *     an odd number of characters
+     */
+    private static byte[] decodeHex(String text) {
+        try {
+            return HexFormat.of().parseHex(text);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid HEX input: contains illegal characters "
+                            + "or an odd number of characters.",
+                    exception);
+        }
+    }
+
+    /**
+     * Converts a URL percent-encoded representation into raw binary data.
+     *
+     * <p>Percent escapes must contain exactly two hexadecimal digits. Both uppercase and lowercase
+     * hexadecimal digits are accepted.
+     *
+     * <p>Unencoded visible ASCII characters are preserved. A literal plus sign is interpreted as a
+     * plus sign rather than a space.
+     *
+     * <p>Unencoded whitespace, control characters, and non-ASCII characters are rejected. Percent
+     * escapes are decoded exactly once.
+     *
+     * @param text the percent-encoded representation
+     * @return the decoded binary data
+     * @throws IllegalArgumentException if the input contains malformed percent escapes or
+     *     unsupported unencoded characters
+     */
+    private static byte[] decodeUrlPercent(String text) {
+        ByteArrayOutputStream result = new ByteArrayOutputStream();
+
+        int offset = 0;
+
+        while (offset < text.length()) {
+            char current = text.charAt(offset);
+
+            if (current == '%') {
+                if (text.length() - offset < 3
+                        || !HexFormat.isHexDigit(text.charAt(offset + 1))
+                        || !HexFormat.isHexDigit(text.charAt(offset + 2))) {
+
+                    throw new IllegalArgumentException("Invalid percent escape at index " + offset);
+                }
+
+                int value = HexFormat.fromHexDigits(text, offset + 1, offset + 3);
+
+                result.write(value);
+                offset += 3;
+
+            } else {
+                if (current < 0x21 || current > 0x7e) {
+                    throw new IllegalArgumentException("Unencoded character at index " + offset);
+                }
+
+                result.write(current);
+                offset++;
+            }
+        }
+
+        return result.toByteArray();
+    }
+
+    /**
+     * Converts Unicode text into UTF-8 bytes without silently replacing malformed Unicode
+     * sequences.
+     *
+     * @param text the text to convert
+     * @return the resulting UTF-8 bytes
+     * @throws IllegalArgumentException if the text contains malformed Unicode sequences
+     */
+    private static byte[] decodeUtf8(String text) {
+        try {
+            ByteBuffer buffer = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text));
+
+            byte[] result = new byte[buffer.remaining()];
+            buffer.get(result);
+
+            return result;
+
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("Input cannot be represented as UTF-8", e);
+        }
+    }
+
+    /**
      * Converts binary data into the selected textual representation.
      *
      * <p>Hexadecimal output uses lowercase characters. Base64 output uses the standard alphabet and
@@ -105,142 +225,6 @@ public final class BinaryCodec {
     }
 
     /**
-     * Decodes a hexadecimal representation into binary data.
-     *
-     * @param text the hexadecimal input
-     * @return the decoded binary data
-     * @throws IllegalArgumentException if the input contains invalid hexadecimal characters or has
-     *     an odd number of characters
-     */
-    private static byte[] decodeHex(String text) {
-        try {
-            return HexFormat.of().parseHex(text);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "Invalid HEX input: contains illegal characters "
-                            + "or an odd number of characters.",
-                    exception);
-        }
-    }
-
-    /**
-     * Decodes standard or URL-safe Base64 text.
-     *
-     * @param encoding the Base64 encoding variant
-     * @param text the encoded text
-     * @return the decoded binary data
-     * @throws IllegalArgumentException if the encoding is unsupported or the input is malformed
-     */
-    private static byte[] decodeBase64(DataEncoding encoding, String text) {
-        Base64.Decoder decoder =
-                switch (encoding) {
-                    case BASE64 -> Base64.getDecoder();
-                    case BASE64_URL -> Base64.getUrlDecoder();
-                    default ->
-                            throw new IllegalArgumentException("Encoding must be a Base64 variant");
-                };
-
-        try {
-            return decoder.decode(text);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "Invalid "
-                            + encoding
-                            + " input: contains illegal characters or incorrect padding.",
-                    exception);
-        }
-    }
-
-    /**
-     * Converts Unicode text into UTF-8 bytes without silently replacing malformed Unicode
-     * sequences.
-     *
-     * @param text the text to convert
-     * @return the resulting UTF-8 bytes
-     * @throws IllegalArgumentException if the text contains malformed Unicode sequences
-     */
-    private static byte[] decodeUtf8(String text) {
-        try {
-            ByteBuffer buffer = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text));
-
-            byte[] result = new byte[buffer.remaining()];
-            buffer.get(result);
-
-            return result;
-
-        } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("Input cannot be represented as UTF-8", e);
-        }
-    }
-
-    /**
-     * Interprets binary data as UTF-8 text without silently replacing malformed byte sequences.
-     *
-     * @param data the UTF-8 bytes to convert
-     * @return the decoded Unicode text
-     * @throws IllegalArgumentException if the data is not valid UTF-8
-     */
-    private static String encodeUtf8(byte[] data) {
-        try {
-            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();
-
-        } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("Data is not valid UTF-8", e);
-        }
-    }
-
-    /**
-     * Converts a URL percent-encoded representation into raw binary data.
-     *
-     * <p>Percent escapes must contain exactly two hexadecimal digits. Both uppercase and lowercase
-     * hexadecimal digits are accepted.
-     *
-     * <p>Unencoded visible ASCII characters are preserved. A literal plus sign is interpreted as a
-     * plus sign rather than a space.
-     *
-     * <p>Unencoded whitespace, control characters, and non-ASCII characters are rejected. Percent
-     * escapes are decoded exactly once.
-     *
-     * @param text the percent-encoded representation
-     * @return the decoded binary data
-     * @throws IllegalArgumentException if the input contains malformed percent escapes or
-     *     unsupported unencoded characters
-     */
-    private static byte[] decodeUrlPercent(String text) {
-        ByteArrayOutputStream result = new ByteArrayOutputStream();
-
-        int offset = 0;
-
-        while (offset < text.length()) {
-            char current = text.charAt(offset);
-
-            if (current == '%') {
-                if (text.length() - offset < 3
-                        || !HexFormat.isHexDigit(text.charAt(offset + 1))
-                        || !HexFormat.isHexDigit(text.charAt(offset + 2))) {
-
-                    throw new IllegalArgumentException("Invalid percent escape at index " + offset);
-                }
-
-                int value = HexFormat.fromHexDigits(text, offset + 1, offset + 3);
-
-                result.write(value);
-                offset += 3;
-
-            } else {
-                if (current < 0x21 || current > 0x7e) {
-                    throw new IllegalArgumentException("Unencoded character at index " + offset);
-                }
-
-                result.write(current);
-                offset++;
-            }
-        }
-
-        return result.toByteArray();
-    }
-
-    /**
      * Converts binary data into a URL percent-encoded representation.
      *
      * <p>Unreserved ASCII characters are preserved. All other byte values are represented using a
@@ -268,6 +252,22 @@ public final class BinaryCodec {
         }
 
         return result.toString();
+    }
+
+    /**
+     * Interprets binary data as UTF-8 text without silently replacing malformed byte sequences.
+     *
+     * @param data the UTF-8 bytes to convert
+     * @return the decoded Unicode text
+     * @throws IllegalArgumentException if the data is not valid UTF-8
+     */
+    private static String encodeUtf8(byte[] data) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();
+
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("Data is not valid UTF-8", e);
+        }
     }
 
     /**

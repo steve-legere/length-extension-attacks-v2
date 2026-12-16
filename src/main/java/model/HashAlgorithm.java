@@ -28,21 +28,21 @@ public enum HashAlgorithm {
     }
 
     /**
-     * Returns the digest length in bytes.
-     *
-     * @return the digest length in bytes
-     */
-    public int digestLengthBytes() {
-        return digestLengthBytes;
-    }
-
-    /**
      * Returns the digest length in bits.
      *
      * @return the digest length in bits
      */
     public int digestLengthBits() {
         return digestLengthBytes * Byte.SIZE;
+    }
+
+    /**
+     * Returns the digest length in bytes.
+     *
+     * @return the digest length in bytes
+     */
+    public int digestLengthBytes() {
+        return digestLengthBytes;
     }
 
     /**
