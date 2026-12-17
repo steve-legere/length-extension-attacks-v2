@@ -1,21 +1,30 @@
 # Length Extension Attacks V2
 
-> **Work in progress — functional MD5 prototype.** The extension loads in Burp Suite and supports manual MD5 length extension operations. Additional algorithms, digest encoding support and native request integration remain under development. It is not yet a stable release.
+> **Work in progress — functional MD5 prototype.** The extension loads in Burp Suite and supports manual MD5 length
+> extension operations. Additional algorithms, digest encoding support and native request integration remain under
+> development. It is not yet a stable release.
 
-Length Extension Attacks V2 is a Java rewrite of the original [Length Extension Attacks](https://github.com/PortSwigger/length-extension-attacks) Burp Suite extension. Its objectives are to modernize the extension using the Montoya API, expand algorithm support and reduce manual work when testing vulnerable secret-prefix hash constructions in authorized security assessments.
+Length Extension Attacks V2 is a Java rewrite of the
+original [Length Extension Attacks](https://github.com/PortSwigger/length-extension-attacks) Burp Suite extension. Its
+objectives are to modernize the extension using the Montoya API, expand algorithm support and reduce manual work when
+testing vulnerable secret-prefix hash constructions in authorized security assessments.
 
 ## Current functionality
 
 - Manual MD5 length extension with a user-supplied secret-length assumption.
 - Independent message and append-data inputs in UTF-8, hexadecimal, Base64, Base64URL or RFC 3986 URL percent encoding.
 - Binary-safe extended message output in hexadecimal, Base64, Base64URL or URL percent encoding.
-- Automatic digest input encoding detection with manual override for hexadecimal, Base64, Base64URL and URL percent encoding.
+- Automatic digest input encoding detection with manual override for hexadecimal, Base64, Base64URL and URL percent
+  encoding.
 - Live digest validation, manual algorithm selection and compatible algorithm suggestions.
-- Hexadecimal digest output.
-- Cached results, dynamic message output re-encoding and clipboard controls.
+- Independent digest output encoding in hexadecimal, Base64, Base64URL or URL percent encoding.
+- Cached results, independent dynamic digest and message output re-encoding, and clipboard controls.
 - Dedicated Burp Suite tab using the Montoya API.
 
-The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. Automatic digest input encoding detection and explicit encoding selection are available in the GUI. Independent digest output encoding and representation controls remain under development.
+The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. Automatic
+digest input encoding detection, manual encoding selection and independent digest output encoding are available in the
+GUI. Matching the original digest representation, including hexadecimal capitalization and Base64 padding, remains under
+development.
 
 ## Development roadmap
 
@@ -31,7 +40,7 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Consistent binary digest validation, algorithm suggestions and error feedback
 - [x] Integrated automatic and explicit digest validation (backend)
 - [x] Automatic digest encoding detection in the GUI with manual override
-- [ ] Independent digest input and output encoding controls
+- [x] Independent digest input and output encoding controls
 - [ ] Match original digest representation, including hexadecimal capitalization and Base64 padding
 - [ ] Secret-length range and batch generation
 
@@ -63,7 +72,8 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Binary digest migration regression tests and defensive copying validation
 - [x] Codec and end-to-end message encoding interoperability tests, including Base64URL and unpadded inputs
 - [x] Digest encoding detection, precedence, interoperability and ambiguity testing
-- [x] Integrated automatic and explicit digest validation, including manual override, no-fallback behaviour and malformed input testing
+- [x] Integrated automatic and explicit digest validation, including manual override, no-fallback behaviour and
+  malformed input testing
 - [x] Binary digest length validation and algorithm candidate identification tests
 - [ ] Validate additional hash algorithms against independent reference implementations
 - [ ] Complete Burp integration testing, optimization and final regression testing
@@ -77,12 +87,17 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 
 ## Scope
 
-The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding detection uses deterministic precedence:
+The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding
+detection uses deterministic precedence:
 URL percent encoding, hexadecimal, Base64URL, and standard Base64.
 Inputs that do not resemble any supported encoding are reported as
 unrecognized. Detection does not guarantee successful decoding,
 and alternative encodings are not automatically attempted when
-decoding or digest length validation fails. Detection is heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length extension.
+decoding or digest length validation fails. Detection is heuristic and limited to a single encoding layer, without
+automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic
+token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting
+the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length
+extension.
 
 ## Technology stack
 
@@ -98,7 +113,8 @@ decoding or digest length validation fails. Detection is heuristic and limited t
 ./gradlew clean build
 ```
 
-The extension JAR is generated in `build/libs/`. Load it as a Java extension through Burp Suite's Extensions tab for development testing.
+The extension JAR is generated in `build/libs/`. Load it as a Java extension through Burp Suite's Extensions tab for
+development testing.
 
 ## License
 

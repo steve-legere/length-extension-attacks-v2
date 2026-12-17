@@ -69,6 +69,14 @@ public final class LengthExtensionPanel extends JPanel {
 
     // Result components
     private final JTextField extendedDigestField = new JTextField(40);
+    private final JComboBox<DataEncoding> digestOutputEncodingSelector =
+            new JComboBox<>(
+                    new DataEncoding[] {
+                        DataEncoding.HEX,
+                        DataEncoding.BASE64,
+                        DataEncoding.BASE64_URL,
+                        DataEncoding.URL_PERCENT
+                    });
     private final JTextArea extendedMessageArea = new JTextArea(4, 50);
 
     private final JComboBox<DataEncoding> outputEncodingSelector =
@@ -105,6 +113,7 @@ public final class LengthExtensionPanel extends JPanel {
         originalEncodingSelector.setSelectedItem(DataEncoding.UTF8);
         appendEncodingSelector.setSelectedItem(DataEncoding.UTF8);
         outputEncodingSelector.setSelectedItem(DataEncoding.HEX);
+        digestOutputEncodingSelector.setSelectedItem(DataEncoding.HEX);
 
         originalMessageArea.setLineWrap(true);
         appendDataArea.setLineWrap(true);
@@ -122,10 +131,14 @@ public final class LengthExtensionPanel extends JPanel {
         digestInputEncodingSelector.setToolTipText(
                 "Automatically detect or explicitly select the original digest encoding");
 
+        digestOutputEncodingSelector.setToolTipText(
+                "Select the textual encoding of the extended digest");
+
         copyDigestButton.setEnabled(false);
         copyMessageButton.setEnabled(false);
 
-        copyDigestButton.setToolTipText("Copy the extended digest to the clipboard");
+        copyDigestButton.setToolTipText(
+                "Copy the extended digest using the selected output encoding");
 
         copyMessageButton.setToolTipText(
                 "Copy the extended message using the selected output encoding");
@@ -194,8 +207,14 @@ public final class LengthExtensionPanel extends JPanel {
 
         JPanel digestResultPanel = new JPanel(new BorderLayout(6, 0));
 
+        JPanel digestOutputControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+
+        digestOutputControls.add(digestOutputEncodingSelector);
+        digestOutputControls.add(Box.createHorizontalStrut(6));
+        digestOutputControls.add(copyDigestButton);
+
         digestResultPanel.add(extendedDigestField, BorderLayout.CENTER);
-        digestResultPanel.add(copyDigestButton, BorderLayout.EAST);
+        digestResultPanel.add(digestOutputControls, BorderLayout.EAST);
 
         addField(form, row++, "Extended digest:", digestResultPanel);
 
@@ -217,6 +236,8 @@ public final class LengthExtensionPanel extends JPanel {
         generateButton.addActionListener(event -> generate());
 
         outputEncodingSelector.addActionListener(event -> refreshOutputEncoding());
+
+        digestOutputEncodingSelector.addActionListener(event -> refreshDigestOutputEncoding());
 
         copyDigestButton.addActionListener(event -> copyToClipboard(extendedDigestField.getText()));
 
@@ -481,19 +502,42 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
-     * Displays a length extension result using the currently selected output encoding.
+     * Displays a length extension result using the currently selected digest and message output
+     * encodings.
      *
      * @param result the completed length extension result
-     * @throws IllegalArgumentException if the extended message cannot be represented using the
-     *     selected encoding
+     * @throws IllegalArgumentException if the result cannot be represented using the selected
+     *     encodings
      */
     private void displayResult(LengthExtensionResult result) {
-        DataEncoding outputEncoding = (DataEncoding) outputEncodingSelector.getSelectedItem();
+        displayExtendedMessage(result);
+        displayExtendedDigest(result);
+    }
 
-        String encodedMessage = BinaryCodec.encode(outputEncoding, result.extendedMessage());
+    /**
+     * Displays the extended digest using the selected digest output encoding.
+     *
+     * @param result the completed length extension result
+     */
+    private void displayExtendedDigest(LengthExtensionResult result) {
+        DataEncoding encoding = (DataEncoding) digestOutputEncodingSelector.getSelectedItem();
 
-        extendedDigestField.setText(
-                BinaryCodec.encode(DataEncoding.HEX, result.extendedDigestBytes()));
+        String encodedDigest = BinaryCodec.encode(encoding, result.extendedDigestBytes());
+
+        extendedDigestField.setText(encodedDigest);
+        extendedDigestField.setCaretPosition(0);
+    }
+
+    /**
+     * Displays the extended message using the selected message output encoding.
+     *
+     * @param result the completed length extension result
+     */
+    private void displayExtendedMessage(LengthExtensionResult result) {
+        DataEncoding encoding = (DataEncoding) outputEncodingSelector.getSelectedItem();
+
+        String encodedMessage = BinaryCodec.encode(encoding, result.extendedMessage());
+
         extendedMessageArea.setText(encodedMessage);
         extendedMessageArea.setCaretPosition(0);
     }
@@ -513,14 +557,26 @@ public final class LengthExtensionPanel extends JPanel {
     }
 
     /**
-     * Refreshes the displayed result using the currently selected output encoding without repeating
+     * Refreshes the extended message using the currently selected output encoding without repeating
      * the cryptographic operation.
      *
      * <p>No action is performed if no cached result is available.
      */
     private void refreshOutputEncoding() {
         if (cachedResult != null) {
-            displayResult(cachedResult);
+            displayExtendedMessage(cachedResult);
+        }
+    }
+
+    /**
+     * Refreshes the extended digest using the currently selected digest output encoding without
+     * repeating the cryptographic operation.
+     *
+     * <p>No action is performed if no cached result is available.
+     */
+    private void refreshDigestOutputEncoding() {
+        if (cachedResult != null) {
+            displayExtendedDigest(cachedResult);
         }
     }
 
@@ -550,8 +606,8 @@ public final class LengthExtensionPanel extends JPanel {
     /**
      * Registers listeners that invalidate generated results whenever operation inputs are modified.
      *
-     * <p>Changes to the output encoding do not invalidate the result because they affect only its
-     * textual representation.
+     * <p>Changes to digest or message output encodings do not invalidate the result because they
+     * affect only its textual representation.
      */
     private void registerResultInvalidation() {
         DocumentListener listener =

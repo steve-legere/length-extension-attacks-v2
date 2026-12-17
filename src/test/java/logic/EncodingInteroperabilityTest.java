@@ -12,6 +12,7 @@ import model.LengthExtensionResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -243,5 +244,41 @@ class EncodingInteroperabilityTest {
         assertArrayEquals(HexFormat.of().parseHex(EXTENDED_HEX), result.extendedMessage());
 
         assertArrayEquals(HexFormat.of().parseHex(EXTENDED_DIGEST), result.extendedDigestBytes());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "HEX, b8b0d4f80f80f56cb001196674c1d3d2",
+        "BASE64, uLDU+A+A9WywARlmdMHT0g==",
+        "BASE64_URL, uLDU-A-A9WywARlmdMHT0g==",
+        "URL_PERCENT, %B8%B0%D4%F8%0F%80%F5l%B0%01%19ft%C1%D3%D2"
+    })
+    void testDigestOutputEncoding(DataEncoding encoding, String expectedDigest) {
+
+        byte[] originalMessage = BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest");
+
+        byte[] appendData = BinaryCodec.decode(DataEncoding.UTF8, "0123456789");
+
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        originalMessage,
+                        HexFormat.of().parseHex("1a97fb6b822bd7dde9fed7e62e0d3869"),
+                        6,
+                        appendData);
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+        byte[] extendedDigest = result.extendedDigestBytes();
+
+        assertArrayEquals(
+                HexFormat.of().parseHex("b8b0d4f80f80f56cb001196674c1d3d2"), extendedDigest);
+
+        String encodedDigest = BinaryCodec.encode(encoding, extendedDigest);
+
+        // Validate the exact textual representation.
+        assertEquals(expectedDigest, encodedDigest);
+
+        // Verify that decoding recovers the original digest bytes.
+        assertArrayEquals(extendedDigest, BinaryCodec.decode(encoding, encodedDigest));
     }
 }
