@@ -281,4 +281,149 @@ class EncodingInteroperabilityTest {
         // Verify that decoding recovers the original digest bytes.
         assertArrayEquals(extendedDigest, BinaryCodec.decode(encoding, encodedDigest));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "HEX, 1a97fb6b822bd7dde9fed7e62e0d3869, b8b0d4f80f80f56cb001196674c1d3d2",
+        "HEX, 1A97FB6B822BD7DDE9FED7E62E0D3869, B8B0D4F80F80F56CB001196674C1D3D2",
+        "HEX, 1a97FB6B822bd7DDE9fed7E62e0d3869, b8b0d4f80f80f56cb001196674c1d3d2",
+        "BASE64, Gpf7a4Ir193p/tfmLg04aQ==, uLDU+A+A9WywARlmdMHT0g==",
+        "BASE64, Gpf7a4Ir193p/tfmLg04aQ, uLDU+A+A9WywARlmdMHT0g",
+        "BASE64_URL, Gpf7a4Ir193p_tfmLg04aQ==, uLDU-A-A9WywARlmdMHT0g==",
+        "BASE64_URL, Gpf7a4Ir193p_tfmLg04aQ, uLDU-A-A9WywARlmdMHT0g",
+        "URL_PERCENT, %1A%97%FBk%82%2B%D7%DD%E9%FE%D7%E6.%0D8i, %B8%B0%D4%F8%0F%80%F5l%B0%01%19ft%C1%D3%D2",
+        "URL_PERCENT, %1a%97%fb%6b%82%2b%d7%dd%e9%fe%d7%e6%2e%0d%38%69, %B8%B0%D4%F8%0F%80%F5l%B0%01%19ft%C1%D3%D2"
+    })
+    void testDigestEncodingPipeline(
+            DataEncoding expectedEncoding,
+            String originalRepresentation,
+            String expectedRepresentation) {
+
+        // Surround the digest with whitespace to verify normalization
+        // throughout the complete validation and formatting pipeline.
+        String input = "  " + originalRepresentation + "  ";
+
+        DigestInputValidator.Result[] validations = {
+            DigestInputValidator.validateAuto(HashAlgorithm.MD5, input),
+            DigestInputValidator.validateExplicit(HashAlgorithm.MD5, expectedEncoding, input)
+        };
+
+        byte[] expectedOriginalDigest = HexFormat.of().parseHex("1a97fb6b822bd7dde9fed7e62e0d3869");
+
+        byte[] expectedExtendedDigest = HexFormat.of().parseHex("b8b0d4f80f80f56cb001196674c1d3d2");
+
+        byte[] expectedExtendedMessage =
+                HexFormat.of()
+                        .parseHex(
+                                "546869734973415465737480"
+                                        + "00".repeat(38)
+                                        + "8800000000000000"
+                                        + "30313233343536373839");
+
+        for (DigestInputValidator.Result validation : validations) {
+
+            // Verify digest encoding identification and decoding.
+            assertEquals(DigestInputValidator.Status.VALID, validation.status());
+
+            assertEquals(expectedEncoding, validation.encoding().orElseThrow());
+
+            assertArrayEquals(expectedOriginalDigest, validation.digestBytes());
+
+            assertTrue(validation.candidates().contains(HashAlgorithm.MD5));
+
+            // Construct a request using the validated binary digest.
+            LengthExtensionRequest request =
+                    LengthExtensionRequest.fromDigestBytes(
+                            BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest"),
+                            validation.digestBytes(),
+                            6,
+                            BinaryCodec.decode(DataEncoding.UTF8, "0123456789"));
+
+            // Perform the cryptographic operation.
+            LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+            assertArrayEquals(expectedExtendedMessage, result.extendedMessage());
+
+            assertArrayEquals(expectedExtendedDigest, result.extendedDigestBytes());
+
+            // Match the original digest representation.
+            String actualRepresentation =
+                    DigestOutputFormatter.encodeMatching(
+                            validation.encoding().orElseThrow(),
+                            input,
+                            result.extendedDigestBytes());
+
+            assertEquals(expectedRepresentation, actualRepresentation);
+
+            // Verify that output formatting preserves the digest bytes.
+            assertArrayEquals(
+                    expectedExtendedDigest,
+                    BinaryCodec.decode(expectedEncoding, actualRepresentation));
+        }
+    }
+
+    @Test
+    void testAmbiguousBase64RepresentationOverride() {
+
+        String originalRepresentation = "QwphNeTugfrdJRuVWp5oUQ==";
+
+        DigestInputValidator.Result automatic =
+                DigestInputValidator.validateAuto(HashAlgorithm.MD5, originalRepresentation);
+
+        DigestInputValidator.Result explicit =
+                DigestInputValidator.validateExplicit(
+                        HashAlgorithm.MD5, DataEncoding.BASE64_URL, originalRepresentation);
+
+        assertEquals(DigestInputValidator.Status.VALID, automatic.status());
+
+        assertEquals(DigestInputValidator.Status.VALID, explicit.status());
+
+        // Automatic detection prefers standard Base64 when
+        // neither URL-safe alphabet character is present.
+        assertEquals(DataEncoding.BASE64, automatic.encoding().orElseThrow());
+
+        assertEquals(DataEncoding.BASE64_URL, explicit.encoding().orElseThrow());
+
+        // Both interpretations represent identical binary digests.
+        assertArrayEquals(automatic.digestBytes(), explicit.digestBytes());
+
+        assertArrayEquals(
+                HexFormat.of().parseHex("430a6135e4ee81fadd251b955a9e6851"),
+                automatic.digestBytes());
+
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest7"),
+                        automatic.digestBytes(),
+                        6,
+                        BinaryCodec.decode(DataEncoding.UTF8, "0123456789"));
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD5, request);
+
+        assertArrayEquals(
+                HexFormat.of().parseHex("013da0700bf566fe4e4ccdbafb3ef64d"),
+                result.extendedDigestBytes());
+
+        String automaticOutput =
+                DigestOutputFormatter.encodeMatching(
+                        automatic.encoding().orElseThrow(),
+                        originalRepresentation,
+                        result.extendedDigestBytes());
+
+        String explicitOutput =
+                DigestOutputFormatter.encodeMatching(
+                        explicit.encoding().orElseThrow(),
+                        originalRepresentation,
+                        result.extendedDigestBytes());
+
+        // The original representation is ambiguous, but the extended
+        // digest requires different alphabet characters.
+        assertEquals("AT2gcAv1Zv5OTM26+z72TQ==", automaticOutput);
+
+        assertEquals("AT2gcAv1Zv5OTM26-z72TQ==", explicitOutput);
+
+        assertArrayEquals(
+                BinaryCodec.decode(DataEncoding.BASE64, automaticOutput),
+                BinaryCodec.decode(DataEncoding.BASE64_URL, explicitOutput));
+    }
 }
