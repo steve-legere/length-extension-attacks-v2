@@ -1,32 +1,23 @@
 # Length Extension Attacks V2
 
-> **Work in progress — functional MD5 and SHA-1 prototype.** The extension loads in Burp Suite and supports manual MD5
-> length
-> extension operations. Additional algorithms, digest encoding support and native request integration remain under
-> development. It is not yet a stable release.
+> **Work in progress — functional MD5 and SHA-1 prototype.** The extension loads in Burp Suite and supports manual MD5 length extension operations. Additional algorithms, digest encoding support and native request integration remain under development. It is not yet a stable release.
 
 Length Extension Attacks V2 is a Java rewrite of the
-original [Length Extension Attacks](https://github.com/PortSwigger/length-extension-attacks) Burp Suite extension. Its
-objectives are to modernize the extension using the Montoya API, expand algorithm support and reduce manual work when
-testing vulnerable secret-prefix hash constructions in authorized security assessments.
+original [Length Extension Attacks](https://github.com/PortSwigger/length-extension-attacks) Burp Suite extension. Its objectives are to modernize the extension using the Montoya API, expand algorithm support and reduce manual work when testing vulnerable secret-prefix hash constructions in authorized security assessments.
 
 ## Current functionality
 
 - Manual MD5 length extension with a user-supplied secret-length assumption.
 - Independent message and append-data inputs in UTF-8, hexadecimal, Base64, Base64URL or RFC 3986 URL percent encoding.
 - Binary-safe extended message output in hexadecimal, Base64, Base64URL or URL percent encoding.
-- Automatic digest input encoding detection with manual override for hexadecimal, Base64, Base64URL and URL percent
-  encoding.
+- Automatic digest input encoding detection with manual override for hexadecimal, Base64, Base64URL and URL percent encoding.
 - Live digest validation, manual algorithm selection and compatible algorithm suggestions.
 - Independent digest output encoding in hexadecimal, Base64, Base64URL or URL percent encoding.
 - Automatic matching of the original digest encoding, hexadecimal capitalization and Base64 padding conventions.
 - Cached results, independent dynamic digest and message output re-encoding, and clipboard controls.
 - Dedicated Burp Suite tab using the Montoya API.
 
-The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. Automatic
-digest input encoding detection, manual encoding selection and independent digest output encoding are available in the
-GUI. Matching the original digest representation, including hexadecimal capitalization and Base64 padding, remains under
-development.
+The underlying codec supports padded and unpadded Base64 and Base64URL, including configurable output padding. Automatic digest input encoding detection, manual encoding selection and independent digest output encoding are available in the GUI. Matching the original digest representation, including hexadecimal capitalization and Base64 padding, remains under development.
 
 ## Development roadmap
 
@@ -37,8 +28,7 @@ development.
 - [x] Binary-safe message encoding and decoding, including Base64URL
 - [x] Configurable Base64 and Base64URL output padding at the codec level
 - [x] Live hexadecimal digest validation and algorithm suggestions
-- [x] Single-layer digest encoding detection with deterministic precedence
-  and explicit handling of unrecognized representations
+- [x] Single-layer digest encoding detection with deterministic precedence and explicit handling of unrecognized representations
 - [x] Consistent binary digest validation, algorithm suggestions and error feedback
 - [x] Integrated automatic and explicit digest validation (backend)
 - [x] Automatic digest encoding detection in the GUI with manual override
@@ -74,9 +64,9 @@ development.
 - [x] Binary digest migration regression tests and defensive copying validation
 - [x] Codec and end-to-end message encoding interoperability tests, including Base64URL and unpadded inputs
 - [x] Digest encoding detection, precedence, interoperability and ambiguity testing
-- [x] Integrated automatic and explicit digest validation, including manual override, no-fallback behaviour and
-  malformed input testing
+- [x] Integrated automatic and explicit digest validation, including manual override, no-fallback behaviour and malformed input testing
 - [x] Binary digest length validation and algorithm candidate identification tests
+- [x] SHA-1 end-to-end digest and message encoding interoperability tests
 - [ ] Validate additional hash algorithms against independent reference implementations
 - [ ] Complete Burp integration testing, optimization and final regression testing
 - [ ] Publish usage and installation documentation
