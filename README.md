@@ -1,13 +1,12 @@
 # Length Extension Attacks V2
 
-> **Work in progress — functional MD5 and SHA-1 prototype.** The extension loads in Burp Suite and supports manual MD5 length extension operations. Additional algorithms, digest encoding support and native request integration remain under development. It is not yet a stable release.
+> **Work in progress — functional MD5, SHA-1, and SHA-256 prototype.** The extension loads in Burp Suite and supports manual length extension operations. Additional algorithms, digest encoding support and native request integration remain under development. It is not yet a stable release.
 
-Length Extension Attacks V2 is a Java rewrite of the
-original [Length Extension Attacks](https://github.com/PortSwigger/length-extension-attacks) Burp Suite extension. Its objectives are to modernize the extension using the Montoya API, expand algorithm support and reduce manual work when testing vulnerable secret-prefix hash constructions in authorized security assessments.
+Length Extension Attacks V2 is a Java rewrite of the original [Length Extension Attacks](https://github.com/PortSwigger/length-extension-attacks) Burp Suite extension. Its objectives are to modernize the extension using the Montoya API, expand algorithm support and reduce manual work when testing vulnerable secret-prefix hash constructions in authorized security assessments.
 
 ## Current functionality
 
-- Manual MD5 length extension with a user-supplied secret-length assumption.
+- Manual length extension with a user-supplied secret-length assumption.
 - Independent message and append-data inputs in UTF-8, hexadecimal, Base64, Base64URL or RFC 3986 URL percent encoding.
 - Binary-safe extended message output in hexadecimal, Base64, Base64URL or URL percent encoding.
 - Automatic digest input encoding detection with manual override for hexadecimal, Base64, Base64URL and URL percent encoding.
@@ -40,7 +39,7 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 
 - [x] MD5
 - [x] SHA-1
-- [ ] SHA-256
+- [x] SHA-256
 - [ ] SHA-512
 - [ ] MD4
 - [ ] RIPEMD-160
@@ -66,7 +65,7 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 - [x] Digest encoding detection, precedence, interoperability and ambiguity testing
 - [x] Integrated automatic and explicit digest validation, including manual override, no-fallback behaviour and malformed input testing
 - [x] Binary digest length validation and algorithm candidate identification tests
-- [x] SHA-1 end-to-end digest and message encoding interoperability tests
+- [x] End-to-end digest and message encoding interoperability tests
 - [ ] Validate additional hash algorithms against independent reference implementations
 - [ ] Complete Burp integration testing, optimization and final regression testing
 - [ ] Publish usage and installation documentation
@@ -79,14 +78,7 @@ The underlying codec supports padded and unpadded Base64 and Base64URL, includin
 
 ## Scope
 
-The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding
-detection uses deterministic precedence: URL percent encoding, hexadecimal, Base64URL, and standard Base64. Inputs that
-do not resemble any supported encoding are reported as unrecognized. Detection does not guarantee successful decoding,
-and alternative encodings are not automatically attempted when decoding or digest length validation fails. Detection is
-heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation
-fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the
-initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message
-bytes. HMAC is not vulnerable to conventional length extension.
+The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding detection uses deterministic precedence: URL percent encoding, hexadecimal, Base64URL, and standard Base64. Inputs that do not resemble any supported encoding are reported as unrecognized. Detection does not guarantee successful decoding, and alternative encodings are not automatically attempted when decoding or digest length validation fails. Detection is heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length extension.
 
 ## Technology stack
 

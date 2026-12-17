@@ -112,4 +112,65 @@ class LengthExtensionServiceTest {
                 IllegalArgumentException.class,
                 () -> service.extend(HashAlgorithm.MD5, sha1Request));
     }
+
+    @Test
+    void testSha256Delegation() {
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest"),
+                        HexFormat.of()
+                                .parseHex(
+                                        "62c28c0673f518d20281260eba331b7f7"
+                                                + "cf48de9979fdd1176ea85dee3aa0d23"),
+                        6,
+                        BinaryCodec.decode(DataEncoding.UTF8, "0123456789"));
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.SHA256, request);
+
+        byte[] expectedMessage =
+                HexFormat.of()
+                        .parseHex(
+                                "546869734973415465737480"
+                                        + "00".repeat(38)
+                                        + "0000000000000088"
+                                        + "30313233343536373839");
+
+        byte[] expectedDigest =
+                HexFormat.of()
+                        .parseHex(
+                                "92e6c28c0309fa12c3b79350b6d79a6e"
+                                        + "3a4641b605fe29905d7f295ee3ef5153");
+
+        assertArrayEquals(expectedMessage, result.extendedMessage());
+
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
+    }
+
+    @Test
+    void testSha256CrossAlgorithmDigestRejection() {
+        LengthExtensionRequest md5Request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[16], 0, bytes());
+
+        LengthExtensionRequest sha1Request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[20], 0, bytes());
+
+        LengthExtensionRequest sha256Request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[32], 0, bytes());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.extend(HashAlgorithm.SHA256, md5Request));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.extend(HashAlgorithm.SHA256, sha1Request));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.extend(HashAlgorithm.MD5, sha256Request));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.extend(HashAlgorithm.SHA1, sha256Request));
+    }
 }

@@ -75,7 +75,7 @@ class DigestValidatorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {1, 8, 15, 17, 32, 64})
+    @ValueSource(ints = {1, 8, 15, 17, 64})
     void testUnsupportedBinaryDigestCandidates(int length) {
         assertTrue(DigestValidator.findCandidatesBytes(new byte[length]).isEmpty());
     }
@@ -129,5 +129,38 @@ class DigestValidatorTest {
         byte[] digest = HexFormat.of().parseHex("a9993e364706816aba3e25717850c26c9cd0d89d");
 
         assertEquals(List.of(HashAlgorithm.SHA1), DigestValidator.findCandidatesBytes(digest));
+    }
+
+    @Test
+    void testSha256DigestMetadata() {
+        assertEquals(32, HashAlgorithm.SHA256.digestLengthBytes());
+        assertEquals(256, HashAlgorithm.SHA256.digestLengthBits());
+    }
+
+    @Test
+    void testValidSha256BinaryDigest() {
+        byte[] digest =
+                HexFormat.of()
+                        .parseHex(
+                                "ba7816bf8f01cfea414140de5dae2223"
+                                        + "b00361a396177a9cb410ff61f20015ad");
+
+        assertEquals(
+                DigestValidator.Status.VALID,
+                DigestValidator.validateBytes(HashAlgorithm.SHA256, digest));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 8, 16, 20, 31, 33, 64})
+    void testIncorrectSha256BinaryDigestLength(int length) {
+        assertEquals(
+                DigestValidator.Status.INCORRECT_LENGTH,
+                DigestValidator.validateBytes(HashAlgorithm.SHA256, new byte[length]));
+    }
+
+    @Test
+    void testSha256BinaryDigestCandidates() {
+        assertEquals(
+                List.of(HashAlgorithm.SHA256), DigestValidator.findCandidatesBytes(new byte[32]));
     }
 }

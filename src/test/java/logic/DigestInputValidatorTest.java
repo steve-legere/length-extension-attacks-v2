@@ -364,7 +364,12 @@ class DigestInputValidatorTest {
         "MD5,  MD5,  912679331fa3047d4ddd866c03e3056f, VALID",
         "SHA1, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, VALID",
         "MD5,  SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
-        "SHA1, MD5,  912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH"
+        "SHA1, MD5,  912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
+        "SHA256, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, VALID",
+        "MD5, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH",
+        "SHA1, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH",
+        "SHA256, MD5, 912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
+        "SHA256, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH"
     })
     void testCrossAlgorithmDigestValidation(
             HashAlgorithm selectedAlgorithm,
@@ -407,6 +412,44 @@ class DigestInputValidatorTest {
         List<HashAlgorithm> expectedCandidates =
                 expectedStatus == DigestInputValidator.Status.VALID
                         ? List.of(HashAlgorithm.SHA1)
+                        : List.of();
+
+        assertEquals(expectedCandidates, result.candidates());
+
+        if (expectedStatus == DigestInputValidator.Status.INVALID_REPRESENTATION) {
+
+            assertEquals(0, result.digestBytes().length);
+            assertTrue(result.decodingError().isPresent());
+
+        } else {
+            assertEquals(characterCount / 2, result.digestBytes().length);
+
+            assertTrue(result.decodingError().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "62, INCORRECT_LENGTH",
+        "63, INVALID_REPRESENTATION",
+        "64, VALID",
+        "65, INVALID_REPRESENTATION",
+        "66, INCORRECT_LENGTH"
+    })
+    void testSha256HexadecimalDigestLengthBoundaries(
+            int characterCount, DigestInputValidator.Status expectedStatus) {
+
+        String digest = "a".repeat(characterCount);
+
+        DigestInputValidator.Result result =
+                DigestInputValidator.validateExplicit(
+                        HashAlgorithm.SHA256, DataEncoding.HEX, digest);
+
+        assertEquals(expectedStatus, result.status());
+
+        List<HashAlgorithm> expectedCandidates =
+                expectedStatus == DigestInputValidator.Status.VALID
+                        ? List.of(HashAlgorithm.SHA256)
                         : List.of();
 
         assertEquals(expectedCandidates, result.candidates());
