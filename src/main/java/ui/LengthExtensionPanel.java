@@ -10,6 +10,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import logic.BinaryCodec;
 import logic.DigestInputValidator;
+import logic.DigestOutputFormatter;
 import logic.LengthExtensionService;
 import model.DataEncoding;
 import model.HashAlgorithm;
@@ -40,6 +41,38 @@ public final class LengthExtensionPanel extends JPanel {
         URL_PERCENT
     }
 
+    /**
+     * Identifies the available digest output representation modes.
+     *
+     * <p>Matching the original representation is an output processing mode rather than a distinct
+     * textual encoding.
+     */
+    private enum DigestOutputMode {
+        MATCH_ORIGINAL,
+        HEX,
+        BASE64,
+        BASE64_URL,
+        URL_PERCENT;
+
+        @Override
+        public String toString() {
+            return this == MATCH_ORIGINAL ? "Match original" : name();
+        }
+    }
+
+    /**
+     * Associates a generated result with the original digest representation used during its
+     * construction.
+     *
+     * @param result the binary length extension result
+     * @param originalDigestEncoding the validated original digest encoding
+     * @param originalDigestText the original textual digest
+     */
+    private record CachedResult(
+            LengthExtensionResult result,
+            DataEncoding originalDigestEncoding,
+            String originalDigestText) {}
+
     // Algorithm and operation parameters
     private final JComboBox<HashAlgorithm> algorithmSelector =
             new JComboBox<>(HashAlgorithm.values());
@@ -65,18 +98,12 @@ public final class LengthExtensionPanel extends JPanel {
     private final JButton copyMessageButton = new JButton("Copy");
 
     // Most recently generated result, or null if no current result exists.
-    private LengthExtensionResult cachedResult;
+    private CachedResult cachedResult;
 
     // Result components
     private final JTextField extendedDigestField = new JTextField(40);
-    private final JComboBox<DataEncoding> digestOutputEncodingSelector =
-            new JComboBox<>(
-                    new DataEncoding[] {
-                        DataEncoding.HEX,
-                        DataEncoding.BASE64,
-                        DataEncoding.BASE64_URL,
-                        DataEncoding.URL_PERCENT
-                    });
+    private final JComboBox<DigestOutputMode> digestOutputEncodingSelector =
+            new JComboBox<>(DigestOutputMode.values());
     private final JTextArea extendedMessageArea = new JTextArea(4, 50);
 
     private final JComboBox<DataEncoding> outputEncodingSelector =
@@ -113,7 +140,7 @@ public final class LengthExtensionPanel extends JPanel {
         originalEncodingSelector.setSelectedItem(DataEncoding.UTF8);
         appendEncodingSelector.setSelectedItem(DataEncoding.UTF8);
         outputEncodingSelector.setSelectedItem(DataEncoding.HEX);
-        digestOutputEncodingSelector.setSelectedItem(DataEncoding.HEX);
+        digestOutputEncodingSelector.setSelectedItem(DigestOutputMode.MATCH_ORIGINAL);
 
         originalMessageArea.setLineWrap(true);
         appendDataArea.setLineWrap(true);
@@ -132,7 +159,7 @@ public final class LengthExtensionPanel extends JPanel {
                 "Automatically detect or explicitly select the original digest encoding");
 
         digestOutputEncodingSelector.setToolTipText(
-                "Select the textual encoding of the extended digest");
+                "Match the original digest representation or select an explicit encoding");
 
         copyDigestButton.setEnabled(false);
         copyMessageButton.setEnabled(false);
@@ -433,13 +460,12 @@ public final class LengthExtensionPanel extends JPanel {
      * are not trimmed or normalized.
      *
      * @param algorithm the selected hashing algorithm
+     * @param validation the current original digest validation result
      * @return the request constructed from the current user inputs
      * @throws IllegalArgumentException if an input cannot be parsed, decoded or validated
      */
-    private LengthExtensionRequest buildRequest(HashAlgorithm algorithm) {
-        if (algorithm == null) {
-            throw new IllegalArgumentException("Select a hashing algorithm.");
-        }
+    private LengthExtensionRequest buildRequest(
+            HashAlgorithm algorithm, DigestInputValidator.Result validation) {
 
         long secretLength;
 
@@ -448,8 +474,6 @@ public final class LengthExtensionPanel extends JPanel {
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException("Secret length must be a valid integer.", exception);
         }
-
-        DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
 
         if (validation.status() != DigestInputValidator.Status.VALID) {
             throw new IllegalArgumentException(getDigestValidationFeedback(algorithm, validation));
@@ -484,13 +508,25 @@ public final class LengthExtensionPanel extends JPanel {
         try {
             HashAlgorithm algorithm = (HashAlgorithm) algorithmSelector.getSelectedItem();
 
-            LengthExtensionRequest request = buildRequest(algorithm);
+            if (algorithm == null) {
+                throw new IllegalArgumentException("Select a hashing algorithm.");
+            }
+
+            DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
+
+            LengthExtensionRequest request = buildRequest(algorithm, validation);
 
             LengthExtensionResult result = service.extend(algorithm, request);
 
-            displayResult(result);
+            CachedResult completedResult =
+                    new CachedResult(
+                            result,
+                            validation.encoding().orElseThrow(),
+                            originalDigestField.getText());
 
-            cachedResult = result;
+            displayResult(completedResult);
+
+            cachedResult = completedResult;
 
             copyDigestButton.setEnabled(true);
             copyMessageButton.setEnabled(true);
@@ -509,20 +545,39 @@ public final class LengthExtensionPanel extends JPanel {
      * @throws IllegalArgumentException if the result cannot be represented using the selected
      *     encodings
      */
-    private void displayResult(LengthExtensionResult result) {
-        displayExtendedMessage(result);
+    private void displayResult(CachedResult result) {
+        displayExtendedMessage(result.result());
         displayExtendedDigest(result);
     }
 
     /**
-     * Displays the extended digest using the selected digest output encoding.
+     * Displays the extended digest using the selected output representation mode.
      *
-     * @param result the completed length extension result
+     * @param result the completed result and original digest representation
      */
-    private void displayExtendedDigest(LengthExtensionResult result) {
-        DataEncoding encoding = (DataEncoding) digestOutputEncodingSelector.getSelectedItem();
+    private void displayExtendedDigest(CachedResult result) {
+        DigestOutputMode mode = (DigestOutputMode) digestOutputEncodingSelector.getSelectedItem();
 
-        String encodedDigest = BinaryCodec.encode(encoding, result.extendedDigestBytes());
+        Objects.requireNonNull(mode, "Digest output mode cannot be null");
+
+        byte[] digest = result.result().extendedDigestBytes();
+
+        String encodedDigest =
+                switch (mode) {
+                    case MATCH_ORIGINAL ->
+                            DigestOutputFormatter.encodeMatching(
+                                    result.originalDigestEncoding(),
+                                    result.originalDigestText(),
+                                    digest);
+
+                    case HEX -> BinaryCodec.encode(DataEncoding.HEX, digest);
+
+                    case BASE64 -> BinaryCodec.encode(DataEncoding.BASE64, digest);
+
+                    case BASE64_URL -> BinaryCodec.encode(DataEncoding.BASE64_URL, digest);
+
+                    case URL_PERCENT -> BinaryCodec.encode(DataEncoding.URL_PERCENT, digest);
+                };
 
         extendedDigestField.setText(encodedDigest);
         extendedDigestField.setCaretPosition(0);
@@ -564,7 +619,7 @@ public final class LengthExtensionPanel extends JPanel {
      */
     private void refreshOutputEncoding() {
         if (cachedResult != null) {
-            displayExtendedMessage(cachedResult);
+            displayExtendedMessage(cachedResult.result());
         }
     }
 

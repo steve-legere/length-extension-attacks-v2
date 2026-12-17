@@ -18,6 +18,7 @@ testing vulnerable secret-prefix hash constructions in authorized security asses
   encoding.
 - Live digest validation, manual algorithm selection and compatible algorithm suggestions.
 - Independent digest output encoding in hexadecimal, Base64, Base64URL or URL percent encoding.
+- Automatic matching of the original digest encoding, hexadecimal capitalization and Base64 padding conventions.
 - Cached results, independent dynamic digest and message output re-encoding, and clipboard controls.
 - Dedicated Burp Suite tab using the Montoya API.
 
@@ -41,7 +42,7 @@ development.
 - [x] Integrated automatic and explicit digest validation (backend)
 - [x] Automatic digest encoding detection in the GUI with manual override
 - [x] Independent digest input and output encoding controls
-- [ ] Match original digest representation, including hexadecimal capitalization and Base64 padding
+- [x] Match original digest representation, including hexadecimal capitalization and Base64 padding
 - [ ] Secret-length range and batch generation
 
 ### Hash algorithm support
@@ -59,7 +60,7 @@ development.
 
 - [x] Java extension using the Montoya API with a dedicated length extension tab
 - [x] Independent message encoding selectors, dynamic output re-encoding and clipboard controls
-- [ ] Digest encoding selectors, automatic detection and output representation controls
+- [x] Digest encoding selectors, automatic detection and output representation controls
 - [ ] Native Intruder integration with correlated message and digest payloads
 - [ ] HTTP request context-menu integration and parameter extraction
 - [ ] Complete migration of legacy functionality and reduce manual copying between Burp tools
@@ -88,16 +89,13 @@ development.
 ## Scope
 
 The extension targets conventional length extension against vulnerable hash constructions. Automatic digest encoding
-detection uses deterministic precedence:
-URL percent encoding, hexadecimal, Base64URL, and standard Base64.
-Inputs that do not resemble any supported encoding are reported as
-unrecognized. Detection does not guarantee successful decoding,
-and alternative encodings are not automatically attempted when
-decoding or digest length validation fails. Detection is heuristic and limited to a single encoding layer, without
-automatic fallback when decoding or digest length validation fails. Nested encodings, proprietary alphabets, automatic
-token parsing and vulnerability identification are outside the initial scope. The tester is responsible for selecting
-the algorithm and determining the exact authenticated message bytes. HMAC is not vulnerable to conventional length
-extension.
+detection uses deterministic precedence: URL percent encoding, hexadecimal, Base64URL, and standard Base64. Inputs that
+do not resemble any supported encoding are reported as unrecognized. Detection does not guarantee successful decoding,
+and alternative encodings are not automatically attempted when decoding or digest length validation fails. Detection is
+heuristic and limited to a single encoding layer, without automatic fallback when decoding or digest length validation
+fails. Nested encodings, proprietary alphabets, automatic token parsing and vulnerability identification are outside the
+initial scope. The tester is responsible for selecting the algorithm and determining the exact authenticated message
+bytes. HMAC is not vulnerable to conventional length extension.
 
 ## Technology stack
 
