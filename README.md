@@ -102,8 +102,11 @@ bytes. HMAC is not vulnerable to conventional length extension.
 ./gradlew clean build
 ```
 
-The extension JAR is generated in `build/libs/`. Load it as a Java extension through Burp Suite's Extensions tab for
-development testing.
+The extension JAR is generated in `build/libs/`. Load it as a Java extension through Burp Suite's Extensions tab for development testing.
+
+## Contributing
+
+Contributions are welcome! If you're interested in adding support for a new hash algorithm, see the [Contribution Guidelines](CONTRIBUTING.md) for implementation conventions, integration steps and testing requirements.
 
 ## License
 
