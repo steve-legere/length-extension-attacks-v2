@@ -1,6 +1,7 @@
 package logic;
 
 import crypto.Md5LengthExtension;
+import crypto.Sha1LengthExtension;
 import java.util.Objects;
 import model.HashAlgorithm;
 import model.LengthExtensionRequest;
@@ -38,6 +39,7 @@ public final class LengthExtensionService {
 
         return switch (algorithm) {
             case MD5 -> Md5LengthExtension.extend(request);
+            case SHA1 -> Sha1LengthExtension.extend(request);
         };
     }
 }

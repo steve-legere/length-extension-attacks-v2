@@ -358,4 +358,68 @@ class DigestInputValidatorTest {
             assertTrue(result.decodingError().isEmpty());
         }
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "MD5,  MD5,  912679331fa3047d4ddd866c03e3056f, VALID",
+        "SHA1, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, VALID",
+        "MD5,  SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
+        "SHA1, MD5,  912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH"
+    })
+    void testCrossAlgorithmDigestValidation(
+            HashAlgorithm selectedAlgorithm,
+            HashAlgorithm expectedCandidate,
+            String digest,
+            DigestInputValidator.Status expectedStatus) {
+
+        DigestInputValidator.Result result =
+                DigestInputValidator.validateAuto(selectedAlgorithm, digest);
+
+        assertEquals(expectedStatus, result.status());
+
+        assertEquals(Optional.of(DataEncoding.HEX), result.encoding());
+
+        assertArrayEquals(HexFormat.of().parseHex(digest), result.digestBytes());
+
+        assertEquals(List.of(expectedCandidate), result.candidates());
+
+        assertTrue(result.decodingError().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "38, INCORRECT_LENGTH",
+        "39, INVALID_REPRESENTATION",
+        "40, VALID",
+        "41, INVALID_REPRESENTATION",
+        "42, INCORRECT_LENGTH"
+    })
+    void testSha1HexadecimalDigestLengthBoundaries(
+            int characterCount, DigestInputValidator.Status expectedStatus) {
+
+        String digest = "a".repeat(characterCount);
+
+        DigestInputValidator.Result result =
+                DigestInputValidator.validateExplicit(HashAlgorithm.SHA1, DataEncoding.HEX, digest);
+
+        assertEquals(expectedStatus, result.status());
+
+        List<HashAlgorithm> expectedCandidates =
+                expectedStatus == DigestInputValidator.Status.VALID
+                        ? List.of(HashAlgorithm.SHA1)
+                        : List.of();
+
+        assertEquals(expectedCandidates, result.candidates());
+
+        if (expectedStatus == DigestInputValidator.Status.INVALID_REPRESENTATION) {
+
+            assertEquals(0, result.digestBytes().length);
+            assertTrue(result.decodingError().isPresent());
+
+        } else {
+            assertEquals(characterCount / 2, result.digestBytes().length);
+
+            assertTrue(result.decodingError().isEmpty());
+        }
+    }
 }

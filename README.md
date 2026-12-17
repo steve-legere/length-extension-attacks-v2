@@ -1,6 +1,7 @@
 # Length Extension Attacks V2
 
-> **Work in progress — functional MD5 prototype.** The extension loads in Burp Suite and supports manual MD5 length
+> **Work in progress — functional MD5 and SHA-1 prototype.** The extension loads in Burp Suite and supports manual MD5
+> length
 > extension operations. Additional algorithms, digest encoding support and native request integration remain under
 > development. It is not yet a stable release.
 
@@ -48,7 +49,7 @@ development.
 ### Hash algorithm support
 
 - [x] MD5
-- [ ] SHA-1
+- [x] SHA-1
 - [ ] SHA-256
 - [ ] SHA-512
 - [ ] MD4

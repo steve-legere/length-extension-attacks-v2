@@ -1,9 +1,11 @@
 package logic;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static util.Bytes.bytes;
 
 import java.util.HexFormat;
+import model.DataEncoding;
 import model.HashAlgorithm;
 import model.LengthExtensionRequest;
 import model.LengthExtensionResult;
@@ -66,5 +68,48 @@ class LengthExtensionServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.extend(HashAlgorithm.MD5, longDigest));
+    }
+
+    @Test
+    void testSha1Delegation() {
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest"),
+                        HexFormat.of().parseHex("a664156e65e35a3b60e094a34df4f665d3b00198"),
+                        6,
+                        BinaryCodec.decode(DataEncoding.UTF8, "0123456789"));
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.SHA1, request);
+
+        byte[] expectedMessage =
+                HexFormat.of()
+                        .parseHex(
+                                "546869734973415465737480"
+                                        + "00".repeat(38)
+                                        + "0000000000000088"
+                                        + "30313233343536373839");
+
+        byte[] expectedDigest = HexFormat.of().parseHex("56f426cab988fd8baf015fcc0c0d909336431ab4");
+
+        assertArrayEquals(expectedMessage, result.extendedMessage());
+
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
+    }
+
+    @Test
+    void testCrossAlgorithmDigestRejection() {
+        LengthExtensionRequest md5Request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[16], 0, bytes());
+
+        LengthExtensionRequest sha1Request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[20], 0, bytes());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.extend(HashAlgorithm.SHA1, md5Request));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.extend(HashAlgorithm.MD5, sha1Request));
     }
 }
