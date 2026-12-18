@@ -17,6 +17,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DigestInputValidatorTest {
 
     private static final String REFERENCE_DIGEST = "912679331fa3047d4ddd866c03e3056f";
+    private static final String SHA512_REFERENCE_DIGEST =
+            "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+                    + "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f";
 
     @ParameterizedTest
     @CsvSource({
@@ -369,7 +372,14 @@ class DigestInputValidatorTest {
         "MD5, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH",
         "SHA1, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH",
         "SHA256, MD5, 912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
-        "SHA256, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH"
+        "SHA256, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
+        "SHA512, SHA512, " + SHA512_REFERENCE_DIGEST + ", VALID",
+        "MD5, SHA512, " + SHA512_REFERENCE_DIGEST + ", INCORRECT_LENGTH",
+        "SHA512, MD5, 912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
+        "SHA1, SHA512, " + SHA512_REFERENCE_DIGEST + ", INCORRECT_LENGTH",
+        "SHA512, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
+        "SHA256, SHA512, " + SHA512_REFERENCE_DIGEST + ", INCORRECT_LENGTH",
+        "SHA512, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH"
     })
     void testCrossAlgorithmDigestValidation(
             HashAlgorithm selectedAlgorithm,
@@ -462,6 +472,41 @@ class DigestInputValidatorTest {
         } else {
             assertEquals(characterCount / 2, result.digestBytes().length);
 
+            assertTrue(result.decodingError().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "126, INCORRECT_LENGTH",
+        "127, INVALID_REPRESENTATION",
+        "128, VALID",
+        "129, INVALID_REPRESENTATION",
+        "130, INCORRECT_LENGTH"
+    })
+    void testSha512HexadecimalDigestLengthBoundaries(
+            int characterCount, DigestInputValidator.Status expectedStatus) {
+
+        String digest = "a".repeat(characterCount);
+
+        DigestInputValidator.Result result =
+                DigestInputValidator.validateExplicit(
+                        HashAlgorithm.SHA512, DataEncoding.HEX, digest);
+
+        assertEquals(expectedStatus, result.status());
+
+        List<HashAlgorithm> expectedCandidates =
+                expectedStatus == DigestInputValidator.Status.VALID
+                        ? List.of(HashAlgorithm.SHA512)
+                        : List.of();
+
+        assertEquals(expectedCandidates, result.candidates());
+
+        if (expectedStatus == DigestInputValidator.Status.INVALID_REPRESENTATION) {
+            assertEquals(0, result.digestBytes().length);
+            assertTrue(result.decodingError().isPresent());
+        } else {
+            assertEquals(characterCount / 2, result.digestBytes().length);
             assertTrue(result.decodingError().isEmpty());
         }
     }

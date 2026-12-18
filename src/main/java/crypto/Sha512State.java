@@ -7,8 +7,8 @@ import java.util.Objects;
 /**
  * Represents the immutable 512-bit SHA-512 chaining state.
  *
- * <p>Signed Java longs retain the unsigned 64-bit word patterns. The digest
- * serializes all eight chaining words in big-endian order.
+ * <p>Signed Java longs retain the unsigned 64-bit word patterns. The digest serializes all eight
+ * chaining words in big-endian order.
  *
  * @param h0 chaining word 0
  * @param h1 chaining word 1

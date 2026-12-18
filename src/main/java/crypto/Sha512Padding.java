@@ -6,9 +6,9 @@ import java.nio.ByteOrder;
 /**
  * Generates byte-aligned SHA-512 message padding.
  *
- * <p>The padding contains a set bit, zero bits and the original unsigned 128-bit
- * message length in bits, serialized in big-endian order. All non-negative Java
- * long byte lengths fit within the SHA-512 bit-length field.
+ * <p>The padding contains a set bit, zero bits and the original unsigned 128-bit message length in
+ * bits, serialized in big-endian order. All non-negative Java long byte lengths fit within the
+ * SHA-512 bit-length field.
  *
  * @see <a href="https://www.rfc-editor.org/rfc/rfc6234#section-4.2">RFC 6234, Section 4.2</a>
  */

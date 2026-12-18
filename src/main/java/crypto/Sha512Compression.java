@@ -7,8 +7,8 @@ import java.util.Objects;
 /**
  * Implements the SHA-512 compression function using the 80-word message schedule.
  *
- * <p>Each 1024-bit block updates eight 64-bit chaining words. All additions in the
- * schedule, compression rounds and feed-forward intentionally wrap modulo 2^64.
+ * <p>Each 1024-bit block updates eight 64-bit chaining words. All additions in the schedule,
+ * compression rounds and feed-forward intentionally wrap modulo 2^64.
  *
  * @see <a href="https://www.rfc-editor.org/rfc/rfc6234#section-6.4">RFC 6234, Section 6.4</a>
  */
@@ -65,8 +65,11 @@ public final class Sha512Compression {
         // Expand the sixteen original words using the small-sigma functions.
         for (int t = 16; t < 80; t++) {
             // INTENTIONAL OVERFLOW: Schedule additions operate modulo 2^64.
-            words[t] = smallSigma1(words[t - 2]) + words[t - 7]
-                    + smallSigma0(words[t - 15]) + words[t - 16];
+            words[t] =
+                    smallSigma1(words[t - 2])
+                            + words[t - 7]
+                            + smallSigma0(words[t - 15])
+                            + words[t - 16];
         }
 
         long a = state.h0();
@@ -95,8 +98,14 @@ public final class Sha512Compression {
 
         // INTENTIONAL OVERFLOW: Feed-forward additions operate modulo 2^64.
         return new Sha512State(
-                state.h0() + a, state.h1() + b, state.h2() + c, state.h3() + d,
-                state.h4() + e, state.h5() + f, state.h6() + g, state.h7() + h);
+                state.h0() + a,
+                state.h1() + b,
+                state.h2() + c,
+                state.h3() + d,
+                state.h4() + e,
+                state.h5() + f,
+                state.h6() + g,
+                state.h7() + h);
     }
 
     /** Selects bits from y or z according to x (Ch in the specification). */

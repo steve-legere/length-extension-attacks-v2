@@ -17,13 +17,18 @@ class Sha512CompressionTest {
 
     @Test
     void testSingleBlockCompression() {
-        byte[] block = HexFormat.of().parseHex("61626380" + "00".repeat(108) + "00000000000000000000000000000018");
+        byte[] block =
+                HexFormat.of()
+                        .parseHex(
+                                "61626380" + "00".repeat(108) + "00000000000000000000000000000018");
         byte[] originalBlock = block.clone();
 
         Sha512State result = Sha512Compression.compress(Sha512State.initial(), block);
 
         assertArrayEquals(
-                HexFormat.of().parseHex("ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"),
+                HexFormat.of()
+                        .parseHex(
+                                "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"),
                 result.toDigestBytes());
         assertArrayEquals(originalBlock, block);
     }
@@ -47,7 +52,9 @@ class Sha512CompressionTest {
         Arrays.fill(message, (byte) 'a');
 
         assertArrayEquals(
-                HexFormat.of().parseHex("e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"),
+                HexFormat.of()
+                        .parseHex(
+                                "e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"),
                 hash(message));
     }
 
@@ -70,9 +77,11 @@ class Sha512CompressionTest {
 
     @Test
     void testNullInputs() {
-        assertThrows(NullPointerException.class, () -> Sha512Compression.compress(null, new byte[128]));
         assertThrows(
-                NullPointerException.class, () -> Sha512Compression.compress(Sha512State.initial(), null));
+                NullPointerException.class, () -> Sha512Compression.compress(null, new byte[128]));
+        assertThrows(
+                NullPointerException.class,
+                () -> Sha512Compression.compress(Sha512State.initial(), null));
     }
 
     /** Hashes a complete message using the SHA-512 primitives, without length extension. */
@@ -84,7 +93,9 @@ class Sha512CompressionTest {
         Sha512State state = Sha512State.initial();
 
         for (int offset = 0; offset < padded.length; offset += 128) {
-            state = Sha512Compression.compress(state, Arrays.copyOfRange(padded, offset, offset + 128));
+            state =
+                    Sha512Compression.compress(
+                            state, Arrays.copyOfRange(padded, offset, offset + 128));
         }
 
         return state.toDigestBytes();

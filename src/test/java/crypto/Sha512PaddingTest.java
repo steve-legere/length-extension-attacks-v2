@@ -35,9 +35,11 @@ class Sha512PaddingTest {
         assertEquals(expectedPaddingLength, padding.length);
         assertEquals(0, (messageLength % 128 + padding.length) % 128);
         assertEquals((byte) 0x80, padding[0]);
-        assertArrayEquals(new byte[padding.length - 17],
+        assertArrayEquals(
+                new byte[padding.length - 17],
                 Arrays.copyOfRange(padding, 1, padding.length - 2 * Long.BYTES));
-        assertArrayEquals(HexFormat.of().parseHex(expectedBitLength),
+        assertArrayEquals(
+                HexFormat.of().parseHex(expectedBitLength),
                 Arrays.copyOfRange(padding, padding.length - 2 * Long.BYTES, padding.length));
     }
 

@@ -8,8 +8,8 @@ import model.LengthExtensionResult;
 /**
  * Performs length extension against SHA-512 secret-prefix hash constructions.
  *
- * <p>Reconstructs the original chaining state from the complete digest and continues hashing
- * after the original glue padding, without requiring the secret bytes.
+ * <p>Reconstructs the original chaining state from the complete digest and continues hashing after
+ * the original glue padding, without requiring the secret bytes.
  *
  * <p>This implementation is independent of other hashing algorithms and textual encodings.
  */
@@ -40,7 +40,8 @@ public final class Sha512LengthExtension {
         byte[] extendedMessage = new byte[totalLength];
 
         System.arraycopy(originalMessage, 0, extendedMessage, 0, originalMessage.length);
-        System.arraycopy(gluePadding, 0, extendedMessage, originalMessage.length, gluePadding.length);
+        System.arraycopy(
+                gluePadding, 0, extendedMessage, originalMessage.length, gluePadding.length);
         System.arraycopy(appendData, 0, extendedMessage, appendOffset, appendData.length);
 
         return extendedMessage;
@@ -49,9 +50,9 @@ public final class Sha512LengthExtension {
     /**
      * Continues SHA-512 hashing from an existing chaining state.
      *
-     * <p>The processed length includes all previously compressed bytes, including any glue
-     * padding. The new final padding is calculated using the complete extended message length,
-     * including the unknown secret prefix.
+     * <p>The processed length includes all previously compressed bytes, including any glue padding.
+     * The new final padding is calculated using the complete extended message length, including the
+     * unknown secret prefix.
      *
      * @param state the existing SHA-512 chaining state
      * @param processedLength the number of previously compressed bytes
@@ -94,9 +95,9 @@ public final class Sha512LengthExtension {
      * Performs a complete SHA-512 length extension operation.
      *
      * <p>The result includes the glue padding, but excludes the unknown secret and the final
-     * padding used internally by SHA-512. Its validity depends on the supplied original digest
-     * and secret-length assumption. Message-length arithmetic is limited to non-negative Java
-     * long byte counts by the request model.
+     * padding used internally by SHA-512. Its validity depends on the supplied original digest and
+     * secret-length assumption. Message-length arithmetic is limited to non-negative Java long byte
+     * counts by the request model.
      *
      * @param request the operation parameters
      * @return the extended message and binary digest
@@ -121,6 +122,7 @@ public final class Sha512LengthExtension {
         Sha512State extendedState = continueHash(originalState, processedLength, appendData);
         byte[] extendedMessage = buildExtendedMessage(originalMessage, gluePadding, appendData);
 
-        return LengthExtensionResult.fromDigestBytes(extendedMessage, extendedState.toDigestBytes());
+        return LengthExtensionResult.fromDigestBytes(
+                extendedMessage, extendedState.toDigestBytes());
     }
 }
