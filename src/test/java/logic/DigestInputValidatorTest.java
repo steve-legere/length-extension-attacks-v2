@@ -47,7 +47,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(HexFormat.of().parseHex(REFERENCE_DIGEST), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5), result.candidates());
 
         assertTrue(result.decodingError().isEmpty());
     }
@@ -154,7 +154,7 @@ class DigestInputValidatorTest {
         byte[] digest = HexFormat.of().parseHex(REFERENCE_DIGEST);
 
         List<HashAlgorithm> candidates =
-                new ArrayList<>(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4));
+                new ArrayList<>(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5));
 
         DigestInputValidator.Result result =
                 new DigestInputValidator.Result(
@@ -173,7 +173,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(HexFormat.of().parseHex(REFERENCE_DIGEST), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5), result.candidates());
 
         assertThrows(UnsupportedOperationException.class, () -> result.candidates().clear());
     }
@@ -198,7 +198,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(HexFormat.of().parseHex(REFERENCE_DIGEST), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5), result.candidates());
 
         assertTrue(result.decodingError().isEmpty());
     }
@@ -228,7 +228,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(new byte[16], explicit.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), explicit.candidates());
+        assertEquals(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5), explicit.candidates());
     }
 
     @ParameterizedTest
@@ -261,7 +261,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(text.getBytes(StandardCharsets.US_ASCII), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5), result.candidates());
     }
 
     @Test
@@ -356,7 +356,7 @@ class DigestInputValidatorTest {
 
         List<HashAlgorithm> expectedCandidates =
                 expectedStatus == DigestInputValidator.Status.VALID
-                        ? List.of(HashAlgorithm.MD5, HashAlgorithm.MD4)
+                        ? List.of(HashAlgorithm.MD4, HashAlgorithm.MD5)
                         : List.of();
 
         assertEquals(expectedCandidates, result.candidates());
@@ -375,7 +375,7 @@ class DigestInputValidatorTest {
         String sha1Digest = "a9993e364706816aba3e25717850c26c9cd0d89d";
         String sha256Digest = "62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23";
 
-        List<HashAlgorithm> mdCandidates = List.of(MD5, MD4);
+        List<HashAlgorithm> mdCandidates = List.of(MD4, MD5);
         List<HashAlgorithm> sha1Candidates = List.of(SHA1);
         List<HashAlgorithm> sha256Candidates = List.of(SHA256);
         List<HashAlgorithm> sha512Candidates = List.of(SHA512);
@@ -556,7 +556,7 @@ class DigestInputValidatorTest {
 
         List<HashAlgorithm> expectedCandidates =
                 expectedStatus == DigestInputValidator.Status.VALID
-                        ? List.of(HashAlgorithm.MD5, HashAlgorithm.MD4)
+                        ? List.of(HashAlgorithm.MD4, HashAlgorithm.MD5)
                         : List.of();
 
         assertEquals(expectedCandidates, result.candidates());

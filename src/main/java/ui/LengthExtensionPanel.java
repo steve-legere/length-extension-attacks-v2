@@ -137,6 +137,8 @@ public final class LengthExtensionPanel extends JPanel {
 
     /** Configures component defaults, editing permissions, and presentation behaviour. */
     private void initializeComponents() {
+        algorithmSelector.setSelectedItem(HashAlgorithm.MD5);
+
         originalEncodingSelector.setSelectedItem(DataEncoding.UTF8);
         appendEncodingSelector.setSelectedItem(DataEncoding.UTF8);
         outputEncodingSelector.setSelectedItem(DataEncoding.HEX);
@@ -438,11 +440,11 @@ public final class LengthExtensionPanel extends JPanel {
             case UNRECOGNIZED_ENCODING -> "Unable to identify digest encoding.";
 
             case INCORRECT_LENGTH ->
-                    "Expected a %d-byte digest (%s decoded to %d bytes)."
+                    "INVALID %s: decoded %d bytes; expected %d bytes."
                             .formatted(
-                                    algorithm.digestLengthBytes(),
-                                    encoding,
-                                    validation.digestBytes().length);
+                                    algorithm.name(),
+                                    validation.digestBytes().length,
+                                    algorithm.digestLengthBytes());
 
             case VALID ->
                     "Valid %s digest (%d bits, %s)."
@@ -719,7 +721,17 @@ public final class LengthExtensionPanel extends JPanel {
 
         DigestInputValidator.Result validation = validateOriginalDigest(algorithm);
 
-        digestValidationLabel.setText(getDigestValidationFeedback(algorithm, validation));
+        String feedback = getDigestValidationFeedback(algorithm, validation);
+
+        if (validation.status() == DigestInputValidator.Status.INCORRECT_LENGTH) {
+            feedback =
+                    "<html>"
+                            + feedback.replaceFirst(
+                                    "^INVALID", "<b><font color='red'>INVALID</font></b>")
+                            + "</html>";
+        }
+
+        digestValidationLabel.setText(feedback);
 
         refreshAlgorithmSuggestion(validation);
 

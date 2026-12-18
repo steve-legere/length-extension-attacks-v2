@@ -75,7 +75,7 @@ class Md4EncodingInteroperabilityTest {
             assertEquals(DigestInputValidator.Status.VALID, validation.status());
             assertEquals(encoding, validation.encoding().orElseThrow());
             assertArrayEquals(HexFormat.of().parseHex(ORIGINAL_HEX), validation.digestBytes());
-            assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), validation.candidates());
+            assertEquals(List.of(HashAlgorithm.MD4, HashAlgorithm.MD5), validation.candidates());
             assertTrue(validation.decodingError().isEmpty());
 
             LengthExtensionRequest request =

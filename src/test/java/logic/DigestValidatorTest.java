@@ -72,7 +72,7 @@ class DigestValidatorTest {
         byte[] digest = HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72");
 
         assertEquals(
-                List.of(HashAlgorithm.MD5, HashAlgorithm.MD4),
+                List.of(HashAlgorithm.MD4, HashAlgorithm.MD5),
                 DigestValidator.findCandidatesBytes(digest));
     }
 
@@ -228,7 +228,7 @@ class DigestValidatorTest {
 
         byte[] md5Digest = HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72");
 
-        List<HashAlgorithm> expected = List.of(HashAlgorithm.MD5, HashAlgorithm.MD4);
+        List<HashAlgorithm> expected = List.of(HashAlgorithm.MD4, HashAlgorithm.MD5);
 
         assertEquals(expected, DigestValidator.findCandidatesBytes(md4Digest));
         assertEquals(expected, DigestValidator.findCandidatesBytes(md5Digest));
