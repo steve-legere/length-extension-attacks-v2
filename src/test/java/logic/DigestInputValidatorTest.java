@@ -1,5 +1,8 @@
 package logic;
 
+import static logic.DigestInputValidator.Status.INCORRECT_LENGTH;
+import static logic.DigestInputValidator.Status.VALID;
+import static model.HashAlgorithm.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
@@ -7,11 +10,14 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import model.DataEncoding;
 import model.HashAlgorithm;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DigestInputValidatorTest {
@@ -20,6 +26,7 @@ class DigestInputValidatorTest {
     private static final String SHA512_REFERENCE_DIGEST =
             "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
                     + "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f";
+    private static final String MD4_REFERENCE_DIGEST = "a448017aaf21d8525fc10ae87aa6729d";
 
     @ParameterizedTest
     @CsvSource({
@@ -40,7 +47,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(HexFormat.of().parseHex(REFERENCE_DIGEST), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
 
         assertTrue(result.decodingError().isEmpty());
     }
@@ -146,7 +153,8 @@ class DigestInputValidatorTest {
     void testResultDefensiveCopying() {
         byte[] digest = HexFormat.of().parseHex(REFERENCE_DIGEST);
 
-        List<HashAlgorithm> candidates = new ArrayList<>(List.of(HashAlgorithm.MD5));
+        List<HashAlgorithm> candidates =
+                new ArrayList<>(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4));
 
         DigestInputValidator.Result result =
                 new DigestInputValidator.Result(
@@ -165,7 +173,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(HexFormat.of().parseHex(REFERENCE_DIGEST), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
 
         assertThrows(UnsupportedOperationException.class, () -> result.candidates().clear());
     }
@@ -190,7 +198,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(HexFormat.of().parseHex(REFERENCE_DIGEST), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
 
         assertTrue(result.decodingError().isEmpty());
     }
@@ -220,7 +228,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(new byte[16], explicit.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5), explicit.candidates());
+        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), explicit.candidates());
     }
 
     @ParameterizedTest
@@ -253,7 +261,7 @@ class DigestInputValidatorTest {
 
         assertArrayEquals(text.getBytes(StandardCharsets.US_ASCII), result.digestBytes());
 
-        assertEquals(List.of(HashAlgorithm.MD5), result.candidates());
+        assertEquals(List.of(HashAlgorithm.MD5, HashAlgorithm.MD4), result.candidates());
     }
 
     @Test
@@ -348,7 +356,7 @@ class DigestInputValidatorTest {
 
         List<HashAlgorithm> expectedCandidates =
                 expectedStatus == DigestInputValidator.Status.VALID
-                        ? List.of(HashAlgorithm.MD5)
+                        ? List.of(HashAlgorithm.MD5, HashAlgorithm.MD4)
                         : List.of();
 
         assertEquals(expectedCandidates, result.candidates());
@@ -362,28 +370,49 @@ class DigestInputValidatorTest {
         }
     }
 
+    static Stream<Arguments> crossAlgorithmDigestValidationCases() {
+
+        String sha1Digest = "a9993e364706816aba3e25717850c26c9cd0d89d";
+        String sha256Digest = "62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23";
+
+        List<HashAlgorithm> mdCandidates = List.of(MD5, MD4);
+        List<HashAlgorithm> sha1Candidates = List.of(SHA1);
+        List<HashAlgorithm> sha256Candidates = List.of(SHA256);
+        List<HashAlgorithm> sha512Candidates = List.of(SHA512);
+
+        return Stream.of(
+                Arguments.of(MD5, mdCandidates, REFERENCE_DIGEST, VALID),
+                Arguments.of(MD4, mdCandidates, REFERENCE_DIGEST, VALID),
+                Arguments.of(SHA1, mdCandidates, REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA256, mdCandidates, REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA512, mdCandidates, REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(MD5, mdCandidates, MD4_REFERENCE_DIGEST, VALID),
+                Arguments.of(MD4, mdCandidates, MD4_REFERENCE_DIGEST, VALID),
+                Arguments.of(SHA1, mdCandidates, MD4_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA256, mdCandidates, MD4_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA512, mdCandidates, MD4_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(MD5, sha1Candidates, sha1Digest, INCORRECT_LENGTH),
+                Arguments.of(MD4, sha1Candidates, sha1Digest, INCORRECT_LENGTH),
+                Arguments.of(SHA1, sha1Candidates, sha1Digest, VALID),
+                Arguments.of(SHA256, sha1Candidates, sha1Digest, INCORRECT_LENGTH),
+                Arguments.of(SHA512, sha1Candidates, sha1Digest, INCORRECT_LENGTH),
+                Arguments.of(MD5, sha256Candidates, sha256Digest, INCORRECT_LENGTH),
+                Arguments.of(MD4, sha256Candidates, sha256Digest, INCORRECT_LENGTH),
+                Arguments.of(SHA1, sha256Candidates, sha256Digest, INCORRECT_LENGTH),
+                Arguments.of(SHA256, sha256Candidates, sha256Digest, VALID),
+                Arguments.of(SHA512, sha256Candidates, sha256Digest, INCORRECT_LENGTH),
+                Arguments.of(MD5, sha512Candidates, SHA512_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(MD4, sha512Candidates, SHA512_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA1, sha512Candidates, SHA512_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA256, sha512Candidates, SHA512_REFERENCE_DIGEST, INCORRECT_LENGTH),
+                Arguments.of(SHA512, sha512Candidates, SHA512_REFERENCE_DIGEST, VALID));
+    }
+
     @ParameterizedTest
-    @CsvSource({
-        "MD5,  MD5,  912679331fa3047d4ddd866c03e3056f, VALID",
-        "SHA1, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, VALID",
-        "MD5,  SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
-        "SHA1, MD5,  912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
-        "SHA256, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, VALID",
-        "MD5, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH",
-        "SHA1, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH",
-        "SHA256, MD5, 912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
-        "SHA256, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
-        "SHA512, SHA512, " + SHA512_REFERENCE_DIGEST + ", VALID",
-        "MD5, SHA512, " + SHA512_REFERENCE_DIGEST + ", INCORRECT_LENGTH",
-        "SHA512, MD5, 912679331fa3047d4ddd866c03e3056f, INCORRECT_LENGTH",
-        "SHA1, SHA512, " + SHA512_REFERENCE_DIGEST + ", INCORRECT_LENGTH",
-        "SHA512, SHA1, a9993e364706816aba3e25717850c26c9cd0d89d, INCORRECT_LENGTH",
-        "SHA256, SHA512, " + SHA512_REFERENCE_DIGEST + ", INCORRECT_LENGTH",
-        "SHA512, SHA256, 62c28c0673f518d20281260eba331b7f7cf48de9979fdd1176ea85dee3aa0d23, INCORRECT_LENGTH"
-    })
+    @MethodSource("crossAlgorithmDigestValidationCases")
     void testCrossAlgorithmDigestValidation(
             HashAlgorithm selectedAlgorithm,
-            HashAlgorithm expectedCandidate,
+            List<HashAlgorithm> expectedCandidates,
             String digest,
             DigestInputValidator.Status expectedStatus) {
 
@@ -391,13 +420,9 @@ class DigestInputValidatorTest {
                 DigestInputValidator.validateAuto(selectedAlgorithm, digest);
 
         assertEquals(expectedStatus, result.status());
-
         assertEquals(Optional.of(DataEncoding.HEX), result.encoding());
-
         assertArrayEquals(HexFormat.of().parseHex(digest), result.digestBytes());
-
-        assertEquals(List.of(expectedCandidate), result.candidates());
-
+        assertEquals(expectedCandidates, result.candidates());
         assertTrue(result.decodingError().isEmpty());
     }
 
@@ -498,6 +523,40 @@ class DigestInputValidatorTest {
         List<HashAlgorithm> expectedCandidates =
                 expectedStatus == DigestInputValidator.Status.VALID
                         ? List.of(HashAlgorithm.SHA512)
+                        : List.of();
+
+        assertEquals(expectedCandidates, result.candidates());
+
+        if (expectedStatus == DigestInputValidator.Status.INVALID_REPRESENTATION) {
+            assertEquals(0, result.digestBytes().length);
+            assertTrue(result.decodingError().isPresent());
+        } else {
+            assertEquals(characterCount / 2, result.digestBytes().length);
+            assertTrue(result.decodingError().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "30, INCORRECT_LENGTH",
+        "31, INVALID_REPRESENTATION",
+        "32, VALID",
+        "33, INVALID_REPRESENTATION",
+        "34, INCORRECT_LENGTH"
+    })
+    void testMd4HexadecimalDigestLengthBoundaries(
+            int characterCount, DigestInputValidator.Status expectedStatus) {
+
+        String digest = "a".repeat(characterCount);
+
+        DigestInputValidator.Result result =
+                DigestInputValidator.validateExplicit(HashAlgorithm.MD4, DataEncoding.HEX, digest);
+
+        assertEquals(expectedStatus, result.status());
+
+        List<HashAlgorithm> expectedCandidates =
+                expectedStatus == DigestInputValidator.Status.VALID
+                        ? List.of(HashAlgorithm.MD5, HashAlgorithm.MD4)
                         : List.of();
 
         assertEquals(expectedCandidates, result.candidates());

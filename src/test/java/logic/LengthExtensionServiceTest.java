@@ -1,10 +1,11 @@
 package logic;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static util.Bytes.bytes;
 
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import model.DataEncoding;
 import model.HashAlgorithm;
 import model.LengthExtensionRequest;
@@ -243,5 +244,76 @@ class LengthExtensionServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.extend(HashAlgorithm.SHA256, sha512Request));
+    }
+
+    @Test
+    void testMd4Delegation() {
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest"),
+                        HexFormat.of().parseHex("0aee1bb0f629fccd1bcaf23b420681cc"),
+                        6,
+                        BinaryCodec.decode(DataEncoding.UTF8, "0123456789"));
+
+        LengthExtensionResult result = service.extend(HashAlgorithm.MD4, request);
+
+        byte[] expectedMessage =
+                HexFormat.of()
+                        .parseHex(
+                                "546869734973415465737480"
+                                        + "00".repeat(38)
+                                        + "8800000000000000"
+                                        + "30313233343536373839");
+
+        byte[] expectedDigest = HexFormat.of().parseHex("b57e0a48fe18dac40401197a9617ee2c");
+
+        assertArrayEquals(expectedMessage, result.extendedMessage());
+        assertArrayEquals(expectedDigest, result.extendedDigestBytes());
+    }
+
+    @Test
+    void testMd4AndMd5AlgorithmSelection() {
+        LengthExtensionRequest request =
+                LengthExtensionRequest.fromDigestBytes(
+                        BinaryCodec.decode(DataEncoding.UTF8, "ThisIsATest"),
+                        HexFormat.of().parseHex("0aee1bb0f629fccd1bcaf23b420681cc"),
+                        6,
+                        BinaryCodec.decode(DataEncoding.UTF8, "0123456789"));
+
+        LengthExtensionResult md4Result = service.extend(HashAlgorithm.MD4, request);
+
+        LengthExtensionResult md5Result = service.extend(HashAlgorithm.MD5, request);
+
+        // Both algorithms accept 16-byte digests and use identical glue padding.
+        assertArrayEquals(md4Result.extendedMessage(), md5Result.extendedMessage());
+
+        // Explicit selection controls the compression function, not digest length.
+        assertArrayEquals(
+                HexFormat.of().parseHex("b57e0a48fe18dac40401197a9617ee2c"),
+                md4Result.extendedDigestBytes());
+
+        assertFalse(
+                Arrays.equals(md4Result.extendedDigestBytes(), md5Result.extendedDigestBytes()));
+    }
+
+    @Test
+    void testMd4CrossAlgorithmDigestRejection() {
+        LengthExtensionRequest md4Request =
+                LengthExtensionRequest.fromDigestBytes(bytes(), new byte[16], 0, bytes());
+
+        for (HashAlgorithm algorithm :
+                List.of(HashAlgorithm.SHA1, HashAlgorithm.SHA256, HashAlgorithm.SHA512)) {
+
+            LengthExtensionRequest otherRequest =
+                    LengthExtensionRequest.fromDigestBytes(
+                            bytes(), new byte[algorithm.digestLengthBytes()], 0, bytes());
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> service.extend(HashAlgorithm.MD4, otherRequest));
+
+            assertThrows(
+                    IllegalArgumentException.class, () -> service.extend(algorithm, md4Request));
+        }
     }
 }

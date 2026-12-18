@@ -71,7 +71,9 @@ class DigestValidatorTest {
     void testBinaryDigestCandidates() {
         byte[] digest = HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72");
 
-        assertEquals(List.of(HashAlgorithm.MD5), DigestValidator.findCandidatesBytes(digest));
+        assertEquals(
+                List.of(HashAlgorithm.MD5, HashAlgorithm.MD4),
+                DigestValidator.findCandidatesBytes(digest));
     }
 
     @ParameterizedTest
@@ -195,5 +197,40 @@ class DigestValidatorTest {
     void testSha512BinaryDigestCandidates() {
         assertEquals(
                 List.of(HashAlgorithm.SHA512), DigestValidator.findCandidatesBytes(new byte[64]));
+    }
+
+    @Test
+    void testMd4DigestMetadata() {
+        assertEquals(16, HashAlgorithm.MD4.digestLengthBytes());
+        assertEquals(128, HashAlgorithm.MD4.digestLengthBits());
+    }
+
+    @Test
+    void testValidMd4BinaryDigest() {
+        byte[] digest = HexFormat.of().parseHex("a448017aaf21d8525fc10ae87aa6729d");
+
+        assertEquals(
+                DigestValidator.Status.VALID,
+                DigestValidator.validateBytes(HashAlgorithm.MD4, digest));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 8, 15, 17, 20, 32, 64})
+    void testIncorrectMd4BinaryDigestLength(int length) {
+        assertEquals(
+                DigestValidator.Status.INCORRECT_LENGTH,
+                DigestValidator.validateBytes(HashAlgorithm.MD4, new byte[length]));
+    }
+
+    @Test
+    void testMd4AndMd5BinaryDigestCandidates() {
+        byte[] md4Digest = HexFormat.of().parseHex("a448017aaf21d8525fc10ae87aa6729d");
+
+        byte[] md5Digest = HexFormat.of().parseHex("900150983cd24fb0d6963f7d28e17f72");
+
+        List<HashAlgorithm> expected = List.of(HashAlgorithm.MD5, HashAlgorithm.MD4);
+
+        assertEquals(expected, DigestValidator.findCandidatesBytes(md4Digest));
+        assertEquals(expected, DigestValidator.findCandidatesBytes(md5Digest));
     }
 }

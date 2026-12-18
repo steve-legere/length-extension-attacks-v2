@@ -35,7 +35,14 @@ public enum HashAlgorithm {
      *
      * @see <a href="https://www.rfc-editor.org/rfc/rfc6234">RFC 6234</a>
      */
-    SHA512(64);
+    SHA512(64),
+
+    /**
+     * MD4, producing a 128-bit digest.
+     *
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc1320">RFC 1320</a>
+     */
+    MD4(16);
 
     private final int digestLengthBytes;
 
